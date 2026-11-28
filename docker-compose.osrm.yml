@@ -1,0 +1,18 @@
+# Adds a self-hosted OSRM routing server and points the planner at it.
+# Run scripts/osrm-prepare.ps1 (or .sh) first to download and pre-process the map data.
+
+services:
+  osrm:
+    # TODO: pin this to a release tag once you have a version you have tested.
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    # The default table limit is 100 places; a 250-pupil scenario needs 256.
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/west-midlands-latest.osrm
+    volumes:
+      - ./data/osrm:/data:ro
+    restart: unless-stopped
+
+  app:
+    environment:
+      Osrm__BaseUrl: http://osrm:5000
+    depends_on:
+      - osrm

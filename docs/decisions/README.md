@@ -1,0 +1,73 @@
+# Design decisions
+
+Each entry below is a choice made while building version 0.1, with the short reason for it. They are notes, not finished records.
+
+**Before an interview, write each one up in your own words** using the template at the bottom, one file per decision (`0001-optimiser-in-process.md` and so on). You will be asked why, and "it was like that when I got here" is not an answer. If you disagree with a choice after thinking it through, change the code and record that instead.
+
+## Decisions so far
+
+1. **Model the problem as pickup-and-delivery with time windows, solved by OR-Tools.**
+   Each pupil is a pickup (home) and a delivery (school). This handles mixed-school runs for free and maps directly onto a well-tested solver. The alternative, writing a heuristic by hand, would be weaker and harder to trust.
+
+2. **Run the optimiser in-process in C#, not as a separate Python service.**
+   OR-Tools has an official .NET package, so one deployable unit does the job. A separate solver service would add a network hop, a second runtime and a second pipeline for no benefit at this size. Revisit if solves need to scale independently of the API.
+
+3. **Keep OR-Tools behind `IRoutingSolver`, in its own project.**
+   `Core` builds a `RoutingProblem` of plain numbers and gets back a `RoutingSolution`. The domain can be tested without the solver, and the solver could be swapped (or moved out of process later) without touching the domain.
+
+4. **Validate every plan independently of the optimiser.**
+   `PlanValidator` re-checks all rules from the scenario and travel matrix alone. In a safeguarding setting a silently wrong plan is the worst outcome, so the check runs on every request, not just in tests.
+
+5. **Minimise cost in money, not distance or vehicle count.**
+   Fixed day rate per vehicle used plus a rate per kilometre, in pence. This lets the optimiser trade a bigger vehicle against two small ones the way a planner would.
+
+6. **A vehicle and its crew are a single resource.**
+   A taxi with a passenger assistant is a different fleet entry from one without (one fewer seat, higher day rate). This avoids modelling crew assignment as a separate decision, at the cost of a longer fleet list.
+
+7. **"Must travel alone" as a capacity dimension.**
+   A third capacity of 1,000 units per vehicle: a solo pupil takes all 1,000, anyone else takes 1. Nobody can be on board with them, and it needs no special-case code.
+
+8. **Leaving a pupil out is allowed, at a huge penalty.**
+   If the fleet or time windows make a full plan impossible, the user gets a partial plan and a list of who is missing rather than an error.
+
+9. **Straight-line fallback when OSRM is not available.**
+   The app runs with nothing but Docker, and tests need no network. The response always states which source was used so estimates are never mistaken for road data.
+
+10. **Self-hosted OSRM rather than a paid routing API.**
+    Pupil home locations never leave the deployment, there is no per-request cost for a large matrix, and results are reproducible. The cost is running and updating a map server.
+
+11. **The baseline is single occupancy, and labelled as a worst case.**
+    It is simple, reproducible and needs no private data. It overstates savings, so every place that shows a saving says so.
+
+12. **Synthetic data only, and a domain model with no personal details.**
+    The repository can be public and demonstrated freely. Pupils are an ID, a location and four routing facts.
+
+13. **One container image for API and web app.**
+    The API serves the built React app from `wwwroot`. One thing to build, version and deploy. Split them if the front end ever needs its own release cycle or a CDN.
+
+14. **Stateless and synchronous for version 0.1.**
+    No database and no job queue until there is something worth persisting. A concurrency limit protects the server in the meantime.
+
+15. **.NET 11 as the target.**
+    It is the current release. .NET 10 (long-term support) would be the more conservative choice for a system that needs the longest support window.
+
+## Template
+
+```markdown
+# N. Title
+
+Date: YYYY-MM-DD
+Status: accepted | superseded by N
+
+## Context
+What problem were we facing, and what constraints mattered?
+
+## Decision
+What did we choose?
+
+## Alternatives considered
+What else could we have done, and why not?
+
+## Consequences
+What gets easier? What gets harder? What would make us revisit this?
+```

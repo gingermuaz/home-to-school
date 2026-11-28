@@ -1,0 +1,45 @@
+# Home to School
+
+A route planner for SEND home-to-school transport. ASP.NET Core API (.NET 11), OR-Tools optimiser, React web app. See README.md for what it does and why.
+
+## Commands
+
+```
+dotnet build HomeToSchool.slnx
+dotnet test HomeToSchool.slnx
+dotnet run --project src/HomeToSchool.Api        # http://localhost:5080
+
+cd web
+npm install
+npm run dev        # http://localhost:5173, proxies /api to :5080
+npm run lint
+npm run build      # writes to src/HomeToSchool.Api/wwwroot
+
+docker compose up --build                         # http://localhost:8080
+```
+
+Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm run build` before calling a change done.
+
+## Where things live
+
+- `src/HomeToSchool.Core` holds the domain and all planning logic. It must not take package dependencies.
+- `src/HomeToSchool.Optimisation` is the only project allowed to reference OR-Tools. It implements `IRoutingSolver` and nothing else.
+- `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it.
+- The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
+
+## Rules for changes
+
+- **Every planning rule lives in two places.** `RoutingProblemBuilder` (plus the solver) enforces it, and `PlanValidator` checks it independently. A new rule is not finished until both exist, with a `PlanValidatorTests` case that breaks the rule by hand and a test that runs the real optimiser.
+- **Never add real data.** No real pupil details, addresses, school names or contract prices, in code, tests, fixtures or docs. Use `SyntheticScenarioGenerator` or `TestData`.
+- **Be honest about the numbers.** The baseline is a worst case and travel times may be estimates. Anything that shows savings must keep those caveats visible.
+- Times in a `RoutingProblem` are seconds since midnight and money is whole pence. Convert at the edges only.
+- Optimiser tests assert that rules hold, not exact routes: the search is time-limited and results vary between machines.
+- British English in user-facing text and docs ("optimise", "kilometre").
+- In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
+
+## Things that are easy to get wrong
+
+- The namespace is `HomeToSchool.Optimisation`, not `HomeToSchool.Solver`, because OR-Tools has a class called `Solver` and the two would clash.
+- OR-Tools 9.15's C# `SetAllowedVehiclesForIndex` is awkward to call, so disallowed vehicles are removed from `VehicleVar` instead.
+- `FirstSolutionStrategy.PathCheapestArc` finds no solution for this problem. Keep an insertion strategy.
+- The Docker image must stay glibc-based (not Alpine) for the OR-Tools native library.

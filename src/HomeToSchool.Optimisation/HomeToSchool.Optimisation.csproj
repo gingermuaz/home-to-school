@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The only project that knows about Google OR-Tools. -->
+
+  <ItemGroup>
+    <PackageReference Include="Google.OrTools" Version="9.15.6755" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HomeToSchool.Core\HomeToSchool.Core.csproj" />
+  </ItemGroup>
+
+</Project>

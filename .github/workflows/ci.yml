@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Build and test (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - run: dotnet restore HomeToSchool.slnx
+      - run: dotnet build HomeToSchool.slnx --configuration Release --no-restore
+      - run: dotnet test HomeToSchool.slnx --configuration Release --no-build
+
+  web:
+    name: Lint and build (web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  image:
+    name: Build image and smoke test
+    runs-on: ubuntu-latest
+    needs: [backend, web]
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: docker build --tag home-to-school:ci .
+
+      # Proves the image starts and that the optimiser's native library loads on Linux:
+      # plan a small scenario and check every pupil is placed with no rule broken.
+      - name: Smoke test
+        run: |
+          docker run --detach --name app --publish 8080:8080 home-to-school:ci
+
+          for attempt in $(seq 1 30); do
+            curl --silent --fail http://localhost:8080/healthz && break
+            sleep 1
+          done
+
+          curl --silent --fail "http://localhost:8080/api/scenarios/sample?pupils=8&seed=7" --output scenario.json
+          jq --null-input --slurpfile scenario scenario.json \
+            '{scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' > request.json
+
+          curl --silent --fail --request POST --header "Content-Type: application/json" \
+            --data @request.json http://localhost:8080/api/plans --output plan.json
+
+          jq '.summary' plan.json
+          jq --exit-status '.summary.pupilsAssigned == 8 and (.validationIssues | length) == 0' plan.json
+
+      - name: Container logs
+        if: always()
+        run: docker logs app

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HomeToSchool.Core\HomeToSchool.Core.csproj" />
+    <ProjectReference Include="..\HomeToSchool.Optimisation\HomeToSchool.Optimisation.csproj" />
+  </ItemGroup>
+
+</Project>

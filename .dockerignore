@@ -1,0 +1,12 @@
+.git
+.github
+.vs
+.idea
+**/bin
+**/obj
+**/node_modules
+src/HomeToSchool.Api/wwwroot
+data
+docs
+tests
+*.md

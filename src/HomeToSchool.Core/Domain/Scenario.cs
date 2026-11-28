@@ -1,0 +1,54 @@
+namespace HomeToSchool.Core.Domain;
+
+/// <summary>Where vehicles start and finish their day.</summary>
+public sealed record Depot(string Name, GeoPoint Location);
+
+/// <summary>A school and the time its day starts.</summary>
+public sealed record School(string Id, string Name, GeoPoint Location, TimeOnly BellTime);
+
+/// <summary>
+/// A pupil who needs transport. Only the facts that affect routing are held:
+/// no names, dates of birth or diagnoses.
+/// </summary>
+/// <param name="UsesWheelchair">Travels in their wheelchair, so needs a wheelchair space rather than a seat.</param>
+/// <param name="NeedsPassengerAssistant">Can only travel on a vehicle crewed with a passenger assistant.</param>
+/// <param name="MustTravelAlone">Cannot share a vehicle with other pupils.</param>
+/// <param name="MaxRideMinutes">Longest acceptable journey from pick-up to arrival at school.</param>
+public sealed record Pupil(
+    string Id,
+    GeoPoint Home,
+    string SchoolId,
+    bool UsesWheelchair,
+    bool NeedsPassengerAssistant,
+    bool MustTravelAlone,
+    int MaxRideMinutes);
+
+/// <summary>
+/// A vehicle together with its crew for the day. A vehicle with a passenger
+/// assistant is listed separately from the same vehicle type without one,
+/// because the assistant takes a seat and adds to the day rate.
+/// </summary>
+/// <param name="Seats">Seats available to pupils (excludes driver and assistant).</param>
+/// <param name="DailyFixedCost">Day rate for the vehicle and crew, in pounds.</param>
+/// <param name="CostPerKm">Running cost per kilometre, in pounds.</param>
+public sealed record Vehicle(
+    string Id,
+    string TypeName,
+    int Seats,
+    int WheelchairSpaces,
+    bool HasPassengerAssistant,
+    decimal DailyFixedCost,
+    decimal CostPerKm)
+{
+    public bool CanCarry(Pupil pupil) =>
+        (pupil.UsesWheelchair ? WheelchairSpaces >= 1 : Seats >= 1)
+        && (!pupil.NeedsPassengerAssistant || HasPassengerAssistant);
+}
+
+/// <summary>Everything needed to plan one morning's transport.</summary>
+public sealed record Scenario(
+    string Name,
+    Depot Depot,
+    IReadOnlyList<School> Schools,
+    IReadOnlyList<Pupil> Pupils,
+    IReadOnlyList<Vehicle> Fleet);

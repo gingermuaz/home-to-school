@@ -1,0 +1,140 @@
+# Home to School
+
+A route planner for home-to-school transport for pupils with special educational needs and disabilities (SEND). It works out which pupils can share a vehicle, in what order, and what that costs compared with every pupil travelling alone.
+
+> **All data in this repository is made up.** Homes are random points on a map, schools are invented and prices are illustrative. No real pupil, address or contract is used anywhere, and none should ever be committed.
+
+## The problem
+
+Councils in England must provide free transport to school for eligible pupils, and for pupils with SEND that often means a taxi or minibus, sometimes with a passenger assistant on board.
+
+- Spending on SEND home-to-school transport reached nearly £2bn in 2024/25, up more than 200% since 2015/16, and is projected to reach £3.4bn by 2030/31 ([County Councils Network, February 2026](https://www.countycouncilsnetwork.org.uk/publications/home-to-school-transport-how-send-reform-can-make-services-more-sustainable)).
+- The Department for Education estimates that around 9% of the 180,000 pre-16 pupils on home-to-school transport in 2024/25 travelled in a vehicle on their own ([reported February 2026](https://www.hellorayo.co.uk/tay/uk/news/school-send-transport-bill-34-billion-by-2030)).
+
+Sharing vehicles is the obvious saving, but the rules that make SEND transport safe are exactly what make it hard to plan by hand: who needs a wheelchair space, who needs an assistant, who cannot share, how long each child can reasonably be on board, and when each school opens its gates.
+
+## What it does
+
+Given a set of pupils, schools and vehicles, the planner produces a timetable for each vehicle that respects every rule below, at the lowest daily cost it can find in the time allowed.
+
+| Rule | How it is handled |
+| --- | --- |
+| Seats and wheelchair spaces | A wheelchair user takes a wheelchair space, everyone else a seat. Neither is ever exceeded. |
+| Passenger assistants | A pupil who needs one only travels on a vehicle crewed with one. The assistant takes a seat and adds to the day rate. |
+| Must travel alone | That pupil is never on board with anyone else. |
+| Journey time | Each pupil has a maximum time on board. The sample data uses the guideline figures of 45 minutes (primary age) and 75 minutes (secondary age). |
+| School arrival | Pupils arrive between 20 and 5 minutes before their school's bell. |
+| Mixed runs | One vehicle may serve more than one school if the times work. |
+
+It then compares the result with a baseline in which every pupil has a vehicle to themselves.
+
+**That baseline is a worst case, not the status quo.** Councils already share most runs, so the percentage saved against it is a yardstick for the planner, not a claim about what any council would save. The useful comparison is against a council's actual current routes, which is on the roadmap.
+
+## How it works
+
+```mermaid
+flowchart LR
+    UI["Web app<br/>React, TypeScript, Leaflet"] -->|"POST /api/plans"| API["API<br/>ASP.NET Core"]
+    API --> Planner["RoutePlanner"]
+    Planner -->|"travel times"| Roads{"Road network"}
+    Roads -->|"if configured"| OSRM["OSRM<br/>self-hosted, OpenStreetMap"]
+    Roads -->|"otherwise"| Estimate["Straight-line estimate"]
+    Planner -->|"RoutingProblem"| Solver["OR-Tools<br/>routing solver"]
+    Solver -->|"RoutingSolution"| Planner
+    Planner --> Validator["PlanValidator<br/>independent rule check"]
+    Planner --> Baseline["Baseline and savings"]
+```
+
+1. **Travel times.** The planner asks for a time and distance matrix between every home, school and the depot. With an [OSRM](https://project-osrm.org) server configured these are real road figures from OpenStreetMap. Without one it falls back to a straight-line estimate and says so in the response and on screen.
+2. **Optimisation.** The scenario is turned into a pickup-and-delivery problem with time windows and solved with [Google OR-Tools](https://developers.google.com/optimization/routing). The objective is money: a day rate for each vehicle used plus a rate per kilometre.
+3. **Independent check.** Every plan is re-checked against all the rules by `PlanValidator`, which shares no code with the optimiser. If the two ever disagree, the response says so and the UI refuses to present the plan as usable.
+4. **Comparison.** The plan is costed against the single-occupancy baseline, counting only pupils the plan actually carries.
+
+### Layout
+
+| Path | What it is |
+| --- | --- |
+| `src/HomeToSchool.Core` | Domain model, problem building, validation, baseline and costing. No package dependencies. |
+| `src/HomeToSchool.Optimisation` | The OR-Tools adapter. The only project that references OR-Tools. |
+| `src/HomeToSchool.Api` | ASP.NET Core API. Also serves the built web app. |
+| `tests/HomeToSchool.Tests` | xUnit tests, including ones that run the real optimiser. |
+| `web` | React web app: map, comparison and route timetables. |
+| `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build and optional OSRM server. |
+| `.github` | CI pipeline and Dependabot configuration. |
+
+## Running it
+
+### Docker (nothing else to install)
+
+```
+docker compose up --build
+```
+
+Open http://localhost:8080.
+
+### With real road times
+
+```
+./scripts/osrm-prepare.ps1
+docker compose -f docker-compose.yml -f docker-compose.osrm.yml up --build
+```
+
+The first command downloads the West Midlands extract from [Geofabrik](https://download.geofabrik.de/europe/united-kingdom/england.html) (around 100 MB) and pre-processes it, which takes a few minutes. If the download fails, check the region path on that page and pass it with `-Region`.
+
+### For development
+
+You need the .NET 11 SDK and, for the web app, Node.js 22.12 or later.
+
+```
+dotnet run --project src/HomeToSchool.Api     # API on http://localhost:5080
+cd web && npm install && npm run dev          # web app on http://localhost:5173
+```
+
+Or open `HomeToSchool.slnx` in Visual Studio and press F5. If the web app has been built (`npm run build` in `web`), the API serves it at http://localhost:5080.
+
+### Tests
+
+```
+dotnet test
+```
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/scenarios/sample?pupils=60&seed=42` | A made-up scenario. The same seed always gives the same one. |
+| POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. |
+| GET | `/api/info` | Which travel-time source is configured. |
+| GET | `/healthz` | Health check. |
+
+Planning is CPU-bound, so the API limits how many requests run at once (`Planning:MaxConcurrentRuns`) and answers 429 beyond a short queue.
+
+## Assumptions and limits
+
+- **Morning run only.** Mileage is doubled on the assumption that the afternoon mirrors the morning.
+- **Costs are illustrative.** A day rate per vehicle (higher with an assistant) plus a rate per kilometre. Real contracts are priced in many ways.
+- **One depot.** Every vehicle starts and ends at the same place.
+- **A vehicle and its crew are one resource.** A taxi with an assistant is listed separately from a taxi without.
+- **Not optimal, just good.** The optimiser is a heuristic search with a time limit. A longer search usually finds a cheaper plan.
+- **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
+- **Requests are synchronous.** A plan is computed while the request waits.
+- **No accounts and no stored data.** Nothing is saved between requests.
+
+## Roadmap
+
+- Import a council's current routes and compare against those instead of the worst-case baseline.
+- Save scenarios and plans (PostgreSQL), with sign-in.
+- Run long plans as background jobs with progress.
+- Afternoon runs, multiple depots and operators, and vehicles reused across school start times.
+- OpenAPI description and contract tests.
+- Deployment: Terraform for Azure, Kubernetes manifests, metrics and dashboards.
+
+## Data protection
+
+Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
+
+## Credits
+
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Routing by [OSRM](https://project-osrm.org). Optimisation by [Google OR-Tools](https://developers.google.com/optimization). Typeface: [Overpass](https://overpassfont.org). The public OpenStreetMap tile server is used for the map background, which is fine for a demo but [not for heavy use](https://operations.osmfoundation.org/policies/tiles/).
+
+Built with AI assistance (Claude). The reasoning behind each design choice is in [docs/decisions](docs/decisions/README.md).

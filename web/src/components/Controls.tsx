@@ -1,0 +1,86 @@
+import type { CSSProperties } from 'react'
+import type { ScenarioSettings } from '../App'
+
+interface Props {
+  settings: ScenarioSettings
+  onChange: (settings: ScenarioSettings) => void
+  onNewScenario: () => void
+  onPlan: () => void
+  planning: boolean
+  ready: boolean
+}
+
+const searchTimes = [5, 15, 30, 60]
+
+export default function Controls({ settings, onChange, onNewScenario, onPlan, planning, ready }: Props) {
+  const pupilsValid = Number.isInteger(settings.pupils) && settings.pupils >= 1 && settings.pupils <= 250
+
+  return (
+    <section className="section" aria-labelledby="scenario-heading">
+      <h2 id="scenario-heading">Scenario</h2>
+
+      <div className="fields">
+        <label>
+          Pupils
+          <input
+            type="number"
+            min={1}
+            max={250}
+            value={Number.isNaN(settings.pupils) ? '' : settings.pupils}
+            aria-invalid={!pupilsValid}
+            onChange={(event) => onChange({ ...settings, pupils: event.target.valueAsNumber })}
+          />
+        </label>
+        <label>
+          Variation
+          <input
+            type="number"
+            min={1}
+            max={9999}
+            value={Number.isNaN(settings.seed) ? '' : settings.seed}
+            onChange={(event) => onChange({ ...settings, seed: event.target.valueAsNumber })}
+          />
+        </label>
+        <label>
+          Search time
+          <select
+            value={settings.searchSeconds}
+            onChange={(event) => onChange({ ...settings, searchSeconds: Number(event.target.value) })}
+          >
+            {searchTimes.map((seconds) => (
+              <option key={seconds} value={seconds}>
+                {seconds} seconds
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="field-help">
+        Each variation number gives a different set of made-up homes. A longer search usually finds a cheaper plan.
+      </p>
+
+      <div className="actions">
+        <button
+          type="button"
+          className="button"
+          onClick={onNewScenario}
+          disabled={planning || !pupilsValid || Number.isNaN(settings.seed)}
+        >
+          New scenario
+        </button>
+        <button type="button" className="button primary" onClick={onPlan} disabled={planning || !ready}>
+          {planning ? 'Planning routes' : 'Plan routes'}
+        </button>
+      </div>
+
+      {planning && (
+        <div className="progress" role="status">
+          <div className="progress-track">
+            <div className="progress-bar" style={{ '--duration': `${settings.searchSeconds}s` } as CSSProperties} />
+          </div>
+          <span>Searching for about {settings.searchSeconds} seconds</span>
+        </div>
+      )}
+    </section>
+  )
+}

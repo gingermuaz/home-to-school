@@ -1,0 +1,15 @@
+# Runs the planner on http://localhost:8080 using straight-line travel estimates.
+#
+#   docker compose up --build
+#
+# For real road times, prepare the map data once (scripts/osrm-prepare.ps1) and then run:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.osrm.yml up --build
+
+services:
+  app:
+    build: .
+    image: home-to-school:local
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

@@ -1,0 +1,22 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+
+# Visual Studio, Rider
+.vs/
+.idea/
+
+# Node
+node_modules/
+
+# Built web app (produced by `npm run build` in web/)
+src/HomeToSchool.Api/wwwroot/
+
+# Downloaded and pre-processed map data
+data/
+
+# Local settings and secrets
+.env
+appsettings.*.local.json
