@@ -6,7 +6,7 @@ A route planner for SEND home-to-school transport. ASP.NET Core API (.NET 11), O
 
 ```
 dotnet build HomeToSchool.slnx
-dotnet test HomeToSchool.slnx
+dotnet test --solution HomeToSchool.slnx
 dotnet run --project src/HomeToSchool.Api        # http://localhost:5080
 
 cd web
@@ -43,3 +43,4 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - OR-Tools 9.15's C# `SetAllowedVehiclesForIndex` is awkward to call, so disallowed vehicles are removed from `VehicleVar` instead.
 - `FirstSolutionStrategy.PathCheapestArc` finds no solution for this problem. Keep an insertion strategy.
 - The Docker image must stay glibc-based (not Alpine) for the OR-Tools native library.
+- `dotnet test` runs in Microsoft Testing Platform mode (set in `global.json`), which xUnit v3 needs on the .NET 10 SDK and later. Pass the solution with `--solution`; the older `dotnet test HomeToSchool.slnx` form fails.
