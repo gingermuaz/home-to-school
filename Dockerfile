@@ -3,7 +3,7 @@
 # One image holds both the API and the web app it serves.
 
 # 1. Build the web app. Its output lands in src/HomeToSchool.Api/wwwroot (see web/vite.config.ts).
-FROM node:24-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
