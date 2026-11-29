@@ -5,6 +5,7 @@ namespace HomeToSchool.Core.Planning;
 /// The comparison only counts pupils the plan actually carries, so an incomplete
 /// plan cannot look cheap by leaving pupils behind.
 /// </summary>
+/// <param name="Pupils">Pupils due to travel: everyone, or with a service date, those travelling that day.</param>
 public sealed record PlanSummary(
     int Pupils,
     int PupilsAssigned,

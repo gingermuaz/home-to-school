@@ -17,6 +17,7 @@ public sealed record BaselinePlan(IReadOnlyList<BaselineRun> Runs)
 /// The comparison case: every pupil travels alone in the cheapest vehicle type
 /// that can carry them. This is a deliberate worst case, not a picture of how any
 /// council runs its transport today, and savings against it should be read that way.
+/// With a service date, only pupils travelling that day have a run.
 /// </summary>
 public static class SingleOccupancyBaseline
 {
@@ -28,6 +29,8 @@ public static class SingleOccupancyBaseline
         for (var i = 0; i < scenario.Pupils.Count; i++)
         {
             var pupil = scenario.Pupils[i];
+            if (options.ServiceDate is DateOnly date && !pupil.TravelsOn(date)) continue;
+
             var home = locations.Home(i);
             var school = locations.School(pupil.SchoolId);
 

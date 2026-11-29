@@ -20,6 +20,10 @@ export interface Pupil {
   needsPassengerAssistant: boolean
   mustTravelAlone: boolean
   maxRideMinutes: number
+  /** Days of the week the pupil travels, as "Monday" and so on. Empty means every school day. */
+  travelDays: string[]
+  /** Dates the pupil is away, as "2026-11-30". */
+  absences: string[]
 }
 
 export interface Vehicle {
@@ -97,8 +101,12 @@ export interface PlanSummary {
   baselineAverageRideMinutes: number
 }
 
+export type NotTravellingReason = 'NotATravelDay' | 'Absent'
+
 export interface PlanResult {
   plan: { routes: PlannedRoute[]; unassignedPupilIds: string[] }
+  /** Pupils left out because they are not travelling on the plan's date. */
+  notTravelling: { pupilId: string; reason: NotTravellingReason }[]
   summary: PlanSummary
   travelSource: string
   solverStatus: string
@@ -109,6 +117,8 @@ export interface PlanResult {
 
 export interface PlanningOptions {
   solverTimeLimitSeconds: number
+  /** The day the plan is for, as "2026-11-30". Without one, every pupil is planned. */
+  serviceDate?: string | null
 }
 
 /** A saved run as it appears in a list: headline figures only. */
@@ -156,8 +166,10 @@ async function failure(response: Response): Promise<Error> {
   }
 }
 
-export async function fetchSampleScenario(pupils: number, seed: number, signal?: AbortSignal): Promise<Scenario> {
-  const response = await fetch(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}`, { signal })
+/** With a date, a few pupils are given made-up absences in the fortnight from that week's Monday. */
+export async function fetchSampleScenario(pupils: number, seed: number, weekOf: string, signal?: AbortSignal): Promise<Scenario> {
+  const week = weekOf ? `&weekOf=${weekOf}` : ''
+  const response = await fetch(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}${week}`, { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }

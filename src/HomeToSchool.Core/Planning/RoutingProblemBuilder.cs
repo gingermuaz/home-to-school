@@ -11,9 +11,12 @@ public static class RoutingProblemBuilder
     private const long UnassignedPenaltyPence = 5_000_000;
     private const int SecondsAfterLastBell = 2 * 60 * 60;
 
-    public static int PickupNode(int pupilIndex) => 1 + 2 * pupilIndex;
+    public static int PickupNode(int requestIndex) => 1 + 2 * requestIndex;
 
-    public static int DeliveryNode(int pupilIndex) => 2 + 2 * pupilIndex;
+    public static int DeliveryNode(int requestIndex) => 2 + 2 * requestIndex;
+
+    /// <summary>The request a pickup or delivery node belongs to.</summary>
+    public static int RequestOf(int node) => (node - 1) / 2;
 
     public static RoutingProblem Build(Scenario scenario, TravelMatrix matrix, PlanningOptions options, ICollection<string>? warnings = null)
     {
@@ -24,8 +27,14 @@ public static class RoutingProblemBuilder
         }
 
         var schoolsById = scenario.Schools.ToDictionary(s => s.Id);
-        var pupilCount = scenario.Pupils.Count;
-        var nodeCount = 1 + 2 * pupilCount;
+
+        // When a service date is given, only pupils travelling that day are planned: one
+        // request each, numbered in scenario order. PlanValidator checks this independently.
+        var travelling = Enumerable.Range(0, scenario.Pupils.Count)
+            .Where(i => options.ServiceDate is not DateOnly date || scenario.Pupils[i].TravelsOn(date))
+            .ToArray();
+        var requestCount = travelling.Length;
+        var nodeCount = 1 + 2 * requestCount;
 
         var dayStart = (long)options.DayStart.ToTimeSpan().TotalSeconds;
         var horizon = (long)scenario.Schools.Max(s => s.BellTime.ToTimeSpan().TotalSeconds) + SecondsAfterLastBell;
@@ -37,7 +46,7 @@ public static class RoutingProblemBuilder
         var seats = new long[nodeCount];
         var wheelchairs = new long[nodeCount];
         var exclusive = new long[nodeCount];
-        var requests = new RideRequest[pupilCount];
+        var requests = new RideRequest[requestCount];
 
         // When a service date is given, a vehicle whose recorded compliance has lapsed
         // on that date is kept out of planning. PlanValidator checks this independently.
@@ -57,12 +66,13 @@ public static class RoutingProblemBuilder
         earliest[RoutingProblem.DepotNode] = dayStart;
         latest[RoutingProblem.DepotNode] = horizon;
 
-        for (var i = 0; i < pupilCount; i++)
+        for (var request = 0; request < requestCount; request++)
         {
+            var i = travelling[request];
             var pupil = scenario.Pupils[i];
             var school = schoolsById[pupil.SchoolId];
-            var pickup = PickupNode(i);
-            var delivery = DeliveryNode(i);
+            var pickup = PickupNode(request);
+            var delivery = DeliveryNode(request);
             var (windowStart, windowEnd) = RideLimits.ArrivalWindow(school, options);
 
             nodeLocation[pickup] = locations.Home(i);
@@ -94,7 +104,7 @@ public static class RoutingProblemBuilder
             var allowed = Enumerable.Range(0, scenario.Fleet.Count)
                 .Where(v => scenario.Fleet[v].CanCarry(pupil) && IsUsableOnServiceDate(scenario.Fleet[v]))
                 .ToArray();
-            requests[i] = new RideRequest(
+            requests[request] = new RideRequest(
                 pickup,
                 delivery,
                 RideLimits.EffectiveMaxRideSeconds(pupil, directSeconds, options),
@@ -120,6 +130,7 @@ public static class RoutingProblemBuilder
             VehicleFixedCostPence = scenario.Fleet.Select(v => ToPence(v.DailyFixedCost)).ToArray(),
             VehiclePencePerKm = scenario.Fleet.Select(v => ToPence(v.CostPerKm * options.ReturnTripFactor)).ToArray(),
             Requests = requests,
+            RequestPupil = travelling,
             DayStartSeconds = dayStart,
             HorizonSeconds = horizon,
             MaxWaitSeconds = options.MaxWaitSeconds,

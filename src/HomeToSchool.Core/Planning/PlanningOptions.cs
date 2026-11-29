@@ -35,8 +35,9 @@ public sealed record PlanningOptions
     public decimal ReturnTripFactor { get; init; } = 2m;
 
     /// <summary>
-    /// The date the plan is for. When set, a vehicle whose recorded compliance has
-    /// lapsed on this date is left out of planning. When null, compliance is ignored.
+    /// The date the plan is for. When set, only pupils travelling that day are planned,
+    /// and a vehicle whose recorded compliance has lapsed on this date is left out.
+    /// When null, every pupil is planned and compliance is ignored.
     /// </summary>
     public DateOnly? ServiceDate { get; init; }
 

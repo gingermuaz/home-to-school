@@ -25,16 +25,27 @@ Given a set of pupils, schools and vehicles, the planner produces a timetable fo
 | Journey time | Each pupil has a maximum time on board. The sample data uses the guideline figures of 45 minutes (primary age) and 75 minutes (secondary age). |
 | School arrival | Pupils arrive between 20 and 5 minutes before their school's bell. |
 | Mixed runs | One vehicle may serve more than one school if the times work. |
+| Travel days and absences | Each pupil has the days of the week they travel and any dates they are away. Planning for a date carries only the pupils due to travel that day. |
 
 It then compares the result with a baseline in which every pupil has a vehicle to themselves.
 
 **That baseline is a worst case, not the status quo.** Councils already share most runs, so the percentage saved against it is a yardstick for the planner, not a claim about what any council would save. The useful comparison is against a council's actual current routes, which is on the roadmap.
 
+### Planning for a day
+
+A school run is a standing booking with daily changes: one pupil travels three days a week, another is away on Thursday. Give the planner a date and it plans exactly the pupils due to travel that day. The others are listed with the reason, and are never counted as pupils the plan failed to carry. The web app shows the week at a glance, with how many pupils are due to travel on each day.
+
+The whole week can be planned in one go. The days are planned one after another and each keeps its own plan, so the week reads like a timetable: pupils, vehicles and cost for each day, with the week's cost and its busiest day underneath. Looking at another day never loses a plan.
+
+In the web app a pupil can be marked away for the day, or an absence cancelled, and that day planned again without them, leaving the other days as they were. The change is made to the scenario in the browser, so it lasts until a new scenario is loaded and is kept only as part of a saved run.
+
+Without a date, every pupil is planned, whatever their travel days. A weekend date gives an empty plan, because nobody travels.
+
 ### Fleet compliance
 
 A SEND operator has to keep every vehicle and its crew legal: MOT, insurance, tax and lift inspections on the vehicle, licence and DBS on the driver and any passenger assistant. The **Fleet compliance** view evaluates a fleet on a chosen date and shows what is in date, what is close to lapsing and what has lapsed, with the vehicles that need chasing listed first.
 
-This is wired into planning. When a plan is asked for with a service date, a vehicle whose recorded compliance has lapsed on that date is kept out of planning, and (as with every rule here) `PlanValidator` checks independently that no plan uses one. A check that is simply missing from the records is shown but does not block a vehicle, because a gap in paperwork is not proof of a fault.
+This is wired into planning. The sample scenario's fleet has made-up records as of the week it is for, a few of them lapsed, so planning a day leaves a few vehicles out and says how many. When a plan is asked for with a service date, a vehicle whose recorded compliance has lapsed on that date is kept out of planning, and (as with every rule here) `PlanValidator` checks independently that no plan uses one. A check that is simply missing from the records is shown but does not block a vehicle, because a gap in paperwork is not proof of a fault.
 
 ## How it works
 
@@ -116,16 +127,17 @@ Or open `HomeToSchool.slnx` in Visual Studio and press F5. If the web app has be
 ### Tests
 
 ```
-dotnet test
+dotnet test --solution HomeToSchool.slnx      # the planner, with the real optimiser
+cd web && npm test                            # the web app's date and attendance logic
 ```
 
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/scenarios/sample?pupils=60&seed=42` | A made-up scenario. The same seed always gives the same one. |
+| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. |
 | GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
-| POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. |
+| POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. Set `options.serviceDate` to plan for one day: the result then also lists who was not travelling. |
 | POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |
 | GET | `/api/runs?limit=50` | Saved runs, most recent first, with headline figures only. |
 | GET | `/api/runs/{id}` | One saved run in full: the scenario, the options and the result. |
@@ -146,6 +158,8 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Not optimal, just good.** The optimiser is a heuristic search with a time limit. A longer search usually finds a cheaper plan.
 - **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
 - **Requests are synchronous.** A plan is computed while the request waits.
+- **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
+- **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
 - **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
 - **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
 - **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
@@ -155,6 +169,9 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Import a council's current routes and compare against those instead of the worst-case baseline.
 - Sign-in, so saved runs belong to someone.
 - Compare two saved runs side by side.
+- Term dates and closure days.
+- Keep a pupil on the same vehicle and crew through the week where the rules allow.
+- Show what changed between two plans for the same day, for example after a pupil is marked away.
 - Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.

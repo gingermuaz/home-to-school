@@ -21,7 +21,28 @@ public sealed record Pupil(
     bool UsesWheelchair,
     bool NeedsPassengerAssistant,
     bool MustTravelAlone,
-    int MaxRideMinutes);
+    int MaxRideMinutes)
+{
+    /// <summary>
+    /// The days of the week the pupil travels: their standing booking.
+    /// Empty means every school day, Monday to Friday.
+    /// </summary>
+    public IReadOnlyList<DayOfWeek> TravelDays { get; init; } = [];
+
+    /// <summary>
+    /// Dates on which the pupil will not travel, although it is one of their days.
+    /// Only the date is held, never the reason.
+    /// </summary>
+    public IReadOnlyList<DateOnly> Absences { get; init; } = [];
+
+    public bool HasTravelDay(DayOfWeek day) =>
+        TravelDays is null or { Count: 0 }
+            ? day is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+            : TravelDays.Contains(day);
+
+    public bool TravelsOn(DateOnly date) =>
+        HasTravelDay(date.DayOfWeek) && (Absences is null || !Absences.Contains(date));
+}
 
 /// <summary>
 /// A vehicle together with its crew for the day. A vehicle with a passenger

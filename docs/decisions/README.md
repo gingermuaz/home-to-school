@@ -78,6 +78,24 @@ Each entry below is a choice made while building version 0.1, with the short rea
 24. **The planner's state lives above the views.**
     `usePlanner` is called once in `App`, not inside the planner view, so a plan survives a visit to another tab and a saved run can be handed to the planner from the saved-runs screen. Views are still mounted one at a time, which keeps the map simple.
 
+25. **A pupil who is not travelling is left out of the problem altogether.**
+    With a service date, `RoutingProblemBuilder` gives a request only to pupils due to travel that day, so requests are numbered separately from pupils and `RoutingProblem.RequestPupil` maps one to the other. The alternative was to keep a request for every pupil and forbid the absent ones every vehicle. The optimiser would then report them as pupils it could not carry and charge the penalty for each, which mixes up "not due to travel" with "could not be fitted in". `PlanValidator` checks the rule independently against the whole scenario.
+
+26. **Travel days are a pattern on the pupil; absences are dates. No reasons are held.**
+    A pupil's travel days are days of the week, empty meaning Monday to Friday, and absences are a list of dates. That is enough to plan a day, and it keeps to the rule that only facts that affect routing are stored: why a pupil is away is nobody's business here.
+
+27. **A plan is for one day, so changing the date clears it.** *Superseded by 30: each day now keeps its own plan.*
+    The web app could have kept the old plan on screen with a "this is for another day" label. Clearing it is simpler and cannot mislead. The week at a glance is counted in the browser from the scenario, mirroring `Pupil.TravelsOn`, so looking across the week costs no planning. The plan itself is always decided by the API.
+
+28. **Marking a pupil away changes the scenario in the browser.**
+    The scenario already lives in the web app and is sent whole with each planning request, so an absence is one more date on a pupil there. No new endpoint and nothing stored: the change lasts until a new scenario is loaded, and is kept only inside a saved run. A real system would keep bookings on the server, with who changed what and when. That waits for sign-in.
+
+29. **The web app's date logic has unit tests of its own.**
+    The week at a glance and the day section are worked out in the browser, and dates are an easy place to be a day out. `dates.ts` treats a date as a calendar day and never as a moment, and Vitest checks it, including across a clock change. It is the only web code with unit tests, because it is the only web code with logic the API does not decide.
+
+30. **A week is planned as five requests from the browser, and each day keeps its own plan.**
+    Planning a week asks the API for one day at a time and keeps the results by date. Each day shows as soon as it is ready, a slow week never ties up one long request, and the API stays as it was: one plan for one day. Looking at another day shows that day's plan if it has one, and marking a pupil away drops only the plan for that date. The cost is that the days know nothing of each other, so a pupil is not kept on the same vehicle through the week.
+
 ## Template
 
 ```markdown

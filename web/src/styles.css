@@ -292,6 +292,130 @@ ul {
   grid-template-columns: 1fr;
 }
 
+/*
+  The week at a glance, set out like a timetable: a column for each day, and a row each
+  for pupils due to travel, vehicles and cost. Each day is one button, and its figures sit
+  on the same lines as the row labels because every column borrows the table's rows.
+*/
+.week {
+  display: grid;
+  grid-template-columns: auto repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  margin-top: 0.5rem;
+  border: 1px solid var(--rule);
+}
+
+.week-labels,
+.week button {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / span 4;
+  align-items: baseline;
+  row-gap: 0.0625rem;
+  padding: 0.375rem 0.25rem 0.3125rem;
+}
+
+.week-labels {
+  padding-inline: 0.5rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 650;
+}
+
+.week button {
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.week button .day {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.week button strong {
+  font-size: var(--step-0);
+  font-weight: 700;
+}
+
+.week button .figure {
+  font-size: var(--step--1);
+}
+
+.week button:hover {
+  background: #e3e9ea;
+}
+
+.week button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.week button[aria-pressed='true'] .day {
+  color: #d5dee2;
+}
+
+.week-total {
+  margin-top: 0.5rem;
+  font-size: var(--step--1);
+  font-weight: 650;
+}
+
+/* One action on a line of its own sits closer to the pair above it. */
+.actions + .actions {
+  margin-top: 0.75rem;
+}
+
+.week button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Which day a plan is for, and who was left out of it. */
+.day-count {
+  margin-top: 0.25rem;
+}
+
+.left-out {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+}
+
+.left-out dt {
+  color: var(--ink-soft);
+  font-weight: 650;
+}
+
+.away {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.away li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+/* A pupil to choose and the button that marks them away, on one line. */
+.fields.mark-away {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+
+.mark-away .button {
+  flex: none;
+  height: 2.5rem;
+  padding: 0 1rem;
+}
+
 .fields input[aria-invalid='true'] {
   border-color: var(--critical);
 }
@@ -733,6 +857,14 @@ ul {
   border-radius: 50%;
   background: var(--ink);
   opacity: 0.75;
+}
+
+.key-away {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 50%;
+  background: #fff;
 }
 
 /* Fleet compliance view */

@@ -5,6 +5,8 @@ public static class ScenarioValidator
 {
     public const int MaxPupils = 250;
 
+    public const int MaxAbsencesPerPupil = 400;
+
     public static IReadOnlyList<string> Validate(Scenario? scenario)
     {
         var errors = new List<string>();
@@ -78,6 +80,21 @@ public static class ScenarioValidator
             if (pupil.MaxRideMinutes <= 0)
             {
                 errors.Add($"Pupil {pupil.Id} must have a positive maximum ride time.");
+            }
+
+            var travelDays = pupil.TravelDays ?? [];
+            if (travelDays.Any(day => !Enum.IsDefined(day)))
+            {
+                errors.Add($"Pupil {pupil.Id} has a travel day that is not a day of the week.");
+            }
+            else if (travelDays.Distinct().Count() != travelDays.Count)
+            {
+                errors.Add($"Pupil {pupil.Id} lists the same travel day more than once.");
+            }
+
+            if ((pupil.Absences?.Count ?? 0) > MaxAbsencesPerPupil)
+            {
+                errors.Add($"Pupil {pupil.Id} has more than {MaxAbsencesPerPupil} absences.");
             }
 
             if (fleet.Count > 0 && !fleet.Any(v => v.CanCarry(pupil)))

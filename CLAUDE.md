@@ -13,13 +13,14 @@ cd web
 npm install
 npm run dev        # http://localhost:5173, proxies /api to :5080
 npm run lint
+npm test           # Vitest, for the date and attendance logic
 npm run build      # writes to src/HomeToSchool.Api/wwwroot
 
 docker compose up --build                         # http://localhost:8080
 docker compose -f docker-compose.yml -f docker-compose.db.yml up --build   # the same, with PostgreSQL for saved runs
 ```
 
-Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm run build` before calling a change done.
+Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm test && npm run build` before calling a change done.
 
 ## Where things live
 
@@ -39,8 +40,9 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - Times in a `RoutingProblem` are seconds since midnight and money is whole pence. Convert at the edges only.
 - Optimiser tests assert that rules hold, not exact routes: the search is time-limited and results vary between machines.
 - British English in user-facing text and docs ("optimise", "kilometre").
+- With `PlanningOptions.ServiceDate` set, only pupils due to travel that day (`Pupil.TravelsOn`) are planned. This is a planning rule like any other: builder and validator, with both kinds of test (`TravelDayTests`).
 - A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
-- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there.
+- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.
 - In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
 
 ## Things that are easy to get wrong
@@ -49,6 +51,9 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - OR-Tools 9.15's C# `SetAllowedVehiclesForIndex` is awkward to call, so disallowed vehicles are removed from `VehicleVar` instead.
 - `FirstSolutionStrategy.PathCheapestArc` finds no solution for this problem. Keep an insertion strategy.
 - The Docker image must stay glibc-based (not Alpine) for the OR-Tools native library.
+- A request is not a pupil. Requests are numbered over the pupils being planned, which is fewer than all pupils when a service date leaves some out. Go from a node to a pupil through `RoutingProblemBuilder.RequestOf` and `RoutingProblem.RequestPupil`, never by arithmetic on the node number.
+- `web/src/dates.ts` has `travelsOn` and `notTravellingOn`, copies of `Pupil.TravelsOn` and `Attendance.NotTravelling`, used to show a day before it is planned. Change both sides together, and the tests in `dates.test.ts`. Once there is a plan, the web app shows the API's list, not its own. Dates in the web app are "2026-11-30" strings read as local calendar days; do not pass them through `toISOString`.
+- The made-up attendance in `SyntheticScenarioGenerator` draws from its own random stream so that a seed still gives the same homes, schools and fleet. Keep new made-up data off the main stream for the same reason.
 - The unit tests never touch a database. `PostgresPlanStore` is proved in CI, where the image is run against a real PostgreSQL and a saved run must survive a restart. A change to it is not verified until that job passes.
 - The database schema is created with `EnsureCreated`, which cannot alter an existing table. Changing `StoredRun` means adding migrations first.
 - Saved runs are stored as JSON through `RunJson`. Renaming a property on `Scenario`, `PlanningOptions` or `PlanResult` breaks reading runs saved before the rename.

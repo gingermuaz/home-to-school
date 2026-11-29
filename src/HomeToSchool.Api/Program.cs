@@ -87,7 +87,7 @@ api.MapGet("/info", (IRoadNetwork roadNetwork, IPlanStore store) => new ApiInfo(
     ScenarioValidator.MaxPupils,
     store.Name));
 
-api.MapGet("/scenarios/sample", (int? pupils, int? seed) =>
+api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf) =>
 {
     var count = pupils ?? 60;
     if (count is < 1 or > ScenarioValidator.MaxPupils)
@@ -98,7 +98,8 @@ api.MapGet("/scenarios/sample", (int? pupils, int? seed) =>
         });
     }
 
-    return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42));
+    // With a week, a few pupils are away on odd days and the fleet has compliance records, a few of them lapsed.
+    return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42, weekOf));
 });
 
 api.MapGet("/compliance/sample", (int? vehicles, int? seed, DateOnly? asOf, int? warnWithinDays) =>

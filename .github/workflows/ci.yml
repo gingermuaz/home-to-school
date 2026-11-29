@@ -30,7 +30,7 @@ jobs:
       - run: dotnet test --solution HomeToSchool.slnx --configuration Release --no-build
 
   web:
-    name: Lint and build (web)
+    name: Lint, test and build (web)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -46,6 +46,7 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   image:

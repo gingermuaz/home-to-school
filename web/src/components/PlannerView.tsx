@@ -2,6 +2,7 @@ import { formatDateTime } from '../format'
 import type { Planner } from '../usePlanner'
 import Comparison from './Comparison'
 import Controls from './Controls'
+import DayNote from './DayNote'
 import RouteList from './RouteList'
 import RouteMap from './RouteMap'
 
@@ -12,6 +13,7 @@ interface Props {
 
 export default function PlannerView({ planner, onShowRuns }: Props) {
   const { scenario, result, saved, selectedRoute, setSelectedRoute, planning, error } = planner
+  const date = planner.settings.date
 
   return (
     <div className="app">
@@ -24,11 +26,16 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
         <Controls
           settings={planner.settings}
           onChange={planner.setSettings}
+          onDateChange={planner.setDate}
+          scenario={scenario}
+          plans={planner.plans}
           runName={planner.runName}
           onRunNameChange={planner.setRunName}
           onNewScenario={() => void planner.loadScenario()}
           onPlan={() => void planner.planRoutes()}
+          onPlanWeek={() => void planner.planWeek()}
           planning={planning}
+          weekProgress={planner.weekProgress}
           ready={scenario !== null}
         />
 
@@ -52,7 +59,12 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
           </p>
         )}
 
-        {result && scenario && (
+        {/* Keyed by the date, so what was last said about one day is not carried over to another. */}
+        {date && scenario && (
+          <DayNote key={date} date={date} scenario={scenario} result={result} onSetAway={planner.setAway} />
+        )}
+
+        {result && scenario && result.summary.pupils > 0 && (
           <>
             <Comparison result={result} />
             <RouteList scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
@@ -69,7 +81,13 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
 
       <main className="map-area">
         {scenario ? (
-          <RouteMap scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
+          <RouteMap
+            scenario={scenario}
+            result={result}
+            date={date}
+            selectedRoute={selectedRoute}
+            onSelect={setSelectedRoute}
+          />
         ) : (
           <p className="map-placeholder">{error ? 'The map will appear once the API can be reached.' : 'Loading scenario'}</p>
         )}

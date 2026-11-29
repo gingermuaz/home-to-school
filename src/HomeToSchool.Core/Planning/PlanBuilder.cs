@@ -18,7 +18,7 @@ public static class PlanBuilder
             routes.Add(BuildRoute(routes.Count + 1, scenario, schoolsById, problem, solved, options));
         }
 
-        var unassigned = solution.UnassignedRequests.Select(index => scenario.Pupils[index].Id).ToList();
+        var unassigned = solution.UnassignedRequests.Select(request => scenario.Pupils[problem.RequestPupil[request]].Id).ToList();
         return new RoutePlan(routes, unassigned);
     }
 
@@ -57,23 +57,23 @@ public static class PlanBuilder
                 continue;
             }
 
-            var pupilIndex = (node - 1) / 2;
-            var pupil = scenario.Pupils[pupilIndex];
+            var request = RoutingProblemBuilder.RequestOf(node);
+            var pickupNode = RoutingProblemBuilder.PickupNode(request);
+            var pupil = scenario.Pupils[problem.RequestPupil[request]];
             var school = schoolsById[pupil.SchoolId];
-            var isPickup = node == RoutingProblemBuilder.PickupNode(pupilIndex);
+            var isPickup = node == pickupNode;
 
             if (isPickup)
             {
                 onBoard++;
-                pickupTimes[pupilIndex] = arrival;
+                pickupTimes[request] = arrival;
                 AddOrMerge(stops, StopKind.Pickup, $"Home of {pupil.Id}", pupil.Home, arrival, departure, pupil.Id, onBoard);
             }
             else
             {
                 onBoard--;
-                var pickedUpAt = pickupTimes[pupilIndex];
-                var direct = problem.ServiceSeconds[RoutingProblemBuilder.PickupNode(pupilIndex)]
-                           + problem.Seconds(RoutingProblemBuilder.PickupNode(pupilIndex), node);
+                var pickedUpAt = pickupTimes[request];
+                var direct = problem.ServiceSeconds[pickupNode] + problem.Seconds(pickupNode, node);
 
                 rides.Add(new PupilRide(pupil.Id, school.Id, ToTime(pickedUpAt), ToTime(arrival), CeilingMinutes(arrival - pickedUpAt), CeilingMinutes(direct)));
                 AddOrMerge(stops, StopKind.School, school.Name, school.Location, arrival, departure, pupil.Id, onBoard);

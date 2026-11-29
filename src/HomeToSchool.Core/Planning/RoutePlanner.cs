@@ -16,7 +16,14 @@ public sealed record PlanResult(
     string SolverStatus,
     long ElapsedMilliseconds,
     IReadOnlyList<string> Warnings,
-    IReadOnlyList<string> ValidationIssues);
+    IReadOnlyList<string> ValidationIssues)
+{
+    /// <summary>
+    /// Pupils left out because they are not travelling on the service date.
+    /// They are not counted as pupils the plan failed to carry.
+    /// </summary>
+    public IReadOnlyList<NotTravellingPupil> NotTravelling { get; init; } = [];
+}
 
 /// <summary>
 /// Runs a planning request end to end: travel matrix, optimisation, readable
@@ -37,9 +44,20 @@ public sealed class RoutePlanner(IRoadNetwork roadNetwork, IRoutingSolver solver
         }
 
         var problem = RoutingProblemBuilder.Build(scenario, matrix, options, warnings);
+        var notTravelling = Attendance.NotTravelling(scenario, options.ServiceDate);
 
-        // The optimiser is CPU-bound and can run for many seconds, so keep it off the request thread.
-        var solution = await Task.Run(() => solver.Solve(problem, cancellationToken), cancellationToken);
+        RoutingSolution solution;
+        if (problem.Requests.Length == 0)
+        {
+            // Nobody to carry, for example a date at the weekend. There is nothing for the optimiser to do.
+            warnings.Add($"Nobody is travelling on {options.ServiceDate:dddd d MMMM yyyy}, so there is nothing to plan.");
+            solution = new RoutingSolution("Nothing to plan", 0, [], []);
+        }
+        else
+        {
+            // The optimiser is CPU-bound and can run for many seconds, so keep it off the request thread.
+            solution = await Task.Run(() => solver.Solve(problem, cancellationToken), cancellationToken);
+        }
 
         var plan = PlanBuilder.Build(scenario, problem, solution, options);
         if (plan.UnassignedPupilIds.Count > 0)
@@ -51,9 +69,12 @@ public sealed class RoutePlanner(IRoadNetwork roadNetwork, IRoutingSolver solver
         plan = await WithPathsAsync(plan, cancellationToken);
 
         var baseline = SingleOccupancyBaseline.Build(scenario, matrix, options);
-        var summary = PlanSummary.From(plan, baseline, scenario.Pupils.Count, options);
+        var summary = PlanSummary.From(plan, baseline, problem.Requests.Length, options);
 
-        return new PlanResult(plan, baseline, summary, matrix.Source, solution.Status, stopwatch.ElapsedMilliseconds, warnings, issues);
+        return new PlanResult(plan, baseline, summary, matrix.Source, solution.Status, stopwatch.ElapsedMilliseconds, warnings, issues)
+        {
+            NotTravelling = notTravelling,
+        };
     }
 
     private async Task<RoutePlan> WithPathsAsync(RoutePlan plan, CancellationToken cancellationToken)

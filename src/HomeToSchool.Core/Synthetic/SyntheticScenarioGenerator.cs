@@ -6,6 +6,8 @@ namespace HomeToSchool.Core.Synthetic;
 /// Builds a made-up scenario for demos and tests. Nothing here is real: homes are
 /// random points inside a box drawn around Birmingham, schools are invented, and
 /// the day rates are illustrative. The same seed always gives the same scenario.
+/// Most pupils travel every school day; some have a part-week pattern, and when a
+/// week is given a few are away on odd days, so each day's plan differs a little.
 /// </summary>
 public static class SyntheticScenarioGenerator
 {
@@ -27,7 +29,18 @@ public static class SyntheticScenarioGenerator
 
     private const decimal PassengerAssistantDayRate = 70m;
 
-    public static Scenario Generate(int pupilCount = 60, int seed = 42)
+    private static readonly DayOfWeek[] Weekdays =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
+    /// <summary>Absences are made up for this many school days, starting on the Monday of the week given.</summary>
+    public const int AbsenceWindowSchoolDays = 10;
+
+    /// <param name="weekOf">
+    /// Any date in the week the scenario is for. With it, a few pupils are away on odd days in
+    /// the fortnight starting that Monday, and the fleet has compliance records as of that
+    /// Monday, a few of them lapsed. Without it, there are no absences and no records.
+    /// </param>
+    public static Scenario Generate(int pupilCount = 60, int seed = 42, DateOnly? weekOf = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pupilCount, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pupilCount, ScenarioValidator.MaxPupils);
@@ -36,8 +49,8 @@ public static class SyntheticScenarioGenerator
 
         var depot = new Depot("Operator depot (synthetic)", PointAt(0.45 + Jitter(random), 0.42 + Jitter(random)));
         var schools = BuildSchools(random, Math.Clamp(pupilCount / 10, 2, SchoolAnchors.Length));
-        var pupils = BuildPupils(random, pupilCount, schools);
-        var fleet = BuildFleet(pupilCount);
+        var pupils = WithAttendance(BuildPupils(random, pupilCount, schools), seed, weekOf);
+        var fleet = weekOf is DateOnly week ? WithCompliance(BuildFleet(pupilCount), seed, MondayOf(week)) : BuildFleet(pupilCount);
 
         return new Scenario($"Synthetic scenario ({pupilCount} pupils, seed {seed})", depot, schools, pupils, fleet);
     }
@@ -83,6 +96,72 @@ public static class SyntheticScenarioGenerator
 
         return pupils;
     }
+
+    /// <summary>
+    /// Gives each pupil their travel days and, when a week is given, perhaps an absence or two.
+    /// This draws from its own stream of random numbers, and the same count for every pupil,
+    /// so the homes, schools and fleet for a seed are exactly what they were before
+    /// attendance existed, and one pupil's pattern never shifts another's.
+    /// </summary>
+    private static List<Pupil> WithAttendance(List<Pupil> pupils, int seed, DateOnly? weekOf)
+    {
+        var random = new Random(unchecked(seed * 7919 + 17));
+        var monday = weekOf is DateOnly date ? MondayOf(date) : (DateOnly?)null;
+        var result = new List<Pupil>(pupils.Count);
+
+        foreach (var pupil in pupils)
+        {
+            var patternRoll = random.NextDouble();
+            var dayOff = Weekdays[random.Next(Weekdays.Length)];
+            var absenceRoll = random.NextDouble();
+            var absencePick = random.Next(AbsenceWindowSchoolDays);
+            var secondDayRoll = random.NextDouble();
+
+            DayOfWeek[] travelDays = patternRoll switch
+            {
+                < 0.78 => [],
+                < 0.90 => [.. Weekdays.Where(day => day != dayOff)],
+                < 0.96 => [DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday],
+                _ => [DayOfWeek.Tuesday, DayOfWeek.Thursday],
+            };
+
+            var withPattern = pupil with { TravelDays = travelDays };
+            var absences = new List<DateOnly>();
+
+            if (monday is DateOnly start && absenceRoll < 0.30)
+            {
+                // Only a day the pupil would otherwise travel counts as an absence.
+                var theirDays = Enumerable.Range(0, AbsenceWindowSchoolDays)
+                    .Select(index => start.AddDays(index / 5 * 7 + index % 5))
+                    .Where(day => withPattern.HasTravelDay(day.DayOfWeek))
+                    .ToList();
+
+                var first = absencePick % theirDays.Count;
+                absences.Add(theirDays[first]);
+                if (secondDayRoll < 0.35 && first + 1 < theirDays.Count)
+                {
+                    absences.Add(theirDays[first + 1]);
+                }
+            }
+
+            result.Add(withPattern with { Absences = absences });
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Gives every vehicle made-up compliance records as of the Monday given, again from a
+    /// random stream of its own. Most are in date, so planning for a day in that week leaves
+    /// a few vehicles out, as a real fleet's paperwork would.
+    /// </summary>
+    private static List<Vehicle> WithCompliance(List<Vehicle> fleet, int seed, DateOnly monday)
+    {
+        var random = new Random(unchecked(seed * 104729 + 3));
+        return fleet.Select(vehicle => SyntheticComplianceGenerator.WithSyntheticCompliance(vehicle, random, monday)).ToList();
+    }
+
+    private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
 
     private static List<Vehicle> BuildFleet(int pupilCount)
     {
