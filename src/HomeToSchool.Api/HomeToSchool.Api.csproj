@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HomeToSchool.Core\HomeToSchool.Core.csproj" />
     <ProjectReference Include="..\HomeToSchool.Optimisation\HomeToSchool.Optimisation.csproj" />
+    <ProjectReference Include="..\HomeToSchool.Persistence\HomeToSchool.Persistence.csproj" />
   </ItemGroup>
 
 </Project>

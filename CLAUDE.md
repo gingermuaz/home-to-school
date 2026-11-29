@@ -16,6 +16,7 @@ npm run lint
 npm run build      # writes to src/HomeToSchool.Api/wwwroot
 
 docker compose up --build                         # http://localhost:8080
+docker compose -f docker-compose.yml -f docker-compose.db.yml up --build   # the same, with PostgreSQL for saved runs
 ```
 
 Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm run build` before calling a change done.
@@ -24,7 +25,9 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 
 - `src/HomeToSchool.Core` holds the domain and all planning logic. It must not take package dependencies.
 - `src/HomeToSchool.Optimisation` is the only project allowed to reference OR-Tools. It implements `IRoutingSolver` and nothing else.
+- `src/HomeToSchool.Persistence` is the only project allowed to reference Entity Framework. It implements `IPlanStore` for PostgreSQL and nothing else.
 - `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it.
+- Saved runs go through `IPlanStore` (in `Core/Storage`). `InMemoryPlanStore` is the default; `PostgresPlanStore` is used when `ConnectionStrings:Database` is set.
 - The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
 - `src/HomeToSchool.Core/Compliance` holds fleet compliance: `ComplianceEvaluator` and the report types. A vehicle's checks live on `Vehicle.Compliance`. When `PlanningOptions.ServiceDate` is set, a vehicle lapsed on that date is kept out of planning (builder) and that is checked independently (validator), like every other rule.
 
@@ -44,4 +47,8 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - OR-Tools 9.15's C# `SetAllowedVehiclesForIndex` is awkward to call, so disallowed vehicles are removed from `VehicleVar` instead.
 - `FirstSolutionStrategy.PathCheapestArc` finds no solution for this problem. Keep an insertion strategy.
 - The Docker image must stay glibc-based (not Alpine) for the OR-Tools native library.
+- The unit tests never touch a database. `PostgresPlanStore` is proved in CI, where the image is run against a real PostgreSQL and a saved run must survive a restart. A change to it is not verified until that job passes.
+- The database schema is created with `EnsureCreated`, which cannot alter an existing table. Changing `StoredRun` means adding migrations first.
+- Saved runs are stored as JSON through `RunJson`. Renaming a property on `Scenario`, `PlanningOptions` or `PlanResult` breaks reading runs saved before the rename.
+- Saved runs hold the synthetic domain model only. The "never add real data" rule applies to anything written to the database too.
 - `dotnet test` runs in Microsoft Testing Platform mode (set in `global.json`), which xUnit v3 needs on the .NET 10 SDK and later. Pass the solution with `--solution`; the older `dotnet test HomeToSchool.slnx` form fails.
