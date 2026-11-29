@@ -7,7 +7,7 @@ A route planner for SEND home-to-school transport. ASP.NET Core API (.NET 11), O
 ```
 dotnet build HomeToSchool.slnx
 dotnet test --solution HomeToSchool.slnx
-dotnet run --project src/HomeToSchool.Api        # http://localhost:5080
+dotnet run --project src/HomeToSchool.Api        # http://localhost:5080, sign in as "office"; the password is in the console
 
 cd web
 npm install
@@ -27,7 +27,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - `src/HomeToSchool.Core` holds the domain and all planning logic. It must not take package dependencies.
 - `src/HomeToSchool.Optimisation` is the only project allowed to reference OR-Tools. It implements `IRoutingSolver` and nothing else.
 - `src/HomeToSchool.Persistence` is the only project allowed to reference Entity Framework and Npgsql. It implements `IPlanStore` for PostgreSQL and brings the database up to date (`SchemaMigrator`, with the scripts in `Migrations/`), and nothing else.
-- `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it.
+- `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it. Sign-in lives here (`Auth.cs`): one office account and a cookie.
 - Saved runs, and the stops drivers mark as done on them, go through `IPlanStore` (in `Core/Storage`). `InMemoryPlanStore` is the default; `PostgresPlanStore` is used when `ConnectionStrings:Database` is set. `RunProgress` (also in `Core/Storage`) turns a run and its marks into what the progress board shows.
 - The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
 - `src/HomeToSchool.Core/Compliance` holds fleet compliance: `ComplianceEvaluator` and the report types. A vehicle's checks live on `Vehicle.Compliance`. When `PlanningOptions.ServiceDate` is set, a vehicle lapsed on that date is kept out of planning (builder) and that is checked independently (validator), like every other rule.
@@ -42,8 +42,11 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - British English in user-facing text and docs ("optimise", "kilometre").
 - With `PlanningOptions.ServiceDate` set, only pupils due to travel that day (`Pupil.TravelsOn`) are planned. This is a planning rule like any other: builder and validator, with both kinds of test (`TravelDayTests`).
 - A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
-- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.
-- In `web/`, a driver's run sheet is built by `sheet.ts` from a saved run and shown by `RunSheet` when the page's hash is a run sheet link. Keep it free of links to outside services: a stop is a child's home.
+- **Everything under `/api` is closed unless it says otherwise.** The group requires the office to be signed in. Only sign-in itself, `/api/info` and the token-opened `/api/sheets/...` are marked `AllowAnonymous`. Think twice before adding to that list.
+- **No password is ever written down in this repository**, in code, tests, compose files, docs or CI. Tests and CI make one up for each run and pass it as `Auth__OfficePassword`. A driver's link token is a secret too: only its hash is stored, and it is never logged.
+- A driver is sent only their own route. `DriverSheet` (in `Core/Storage`) builds the sheet on the server and `DriverSheetTests` checks it carries no other route and no coordinates. Do not send a driver's page the saved run.
+- In `web/`, planner state lives in `usePlanner`, called once in `Office` (in `App.tsx`), which exists only while the office is signed in, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.
+- In `web/`, `RunSheet` shows a driver's run sheet when the page's hash is a run sheet link (`sheet.ts` reads the link). It never asks who is signed in. Keep it free of links to outside services: a stop is a child's home.
 - In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
 
 ## Things that are easy to get wrong
@@ -55,6 +58,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - A request is not a pupil. Requests are numbered over the pupils being planned, which is fewer than all pupils when a service date leaves some out. Go from a node to a pupil through `RoutingProblemBuilder.RequestOf` and `RoutingProblem.RequestPupil`, never by arithmetic on the node number.
 - `web/src/dates.ts` has `travelsOn` and `notTravellingOn`, copies of `Pupil.TravelsOn` and `Attendance.NotTravelling`, used to show a day before it is planned. Change both sides together, and the tests in `dates.test.ts`. Once there is a plan, the web app shows the API's list, not its own. Dates in the web app are "2026-11-30" strings read as local calendar days; do not pass them through `toISOString`.
 - The made-up attendance in `SyntheticScenarioGenerator` draws from its own random stream so that a seed still gives the same homes, schools and fleet. Keep new made-up data off the main stream for the same reason.
+- Office calls in `web/src/api.ts` go through `ask()`, which turns a 401 into "show the sign-in page". A driver's calls and the session calls use `fetch` directly. Use the right one for a new call.
 - The unit tests never touch a database. `PostgresPlanStore` and `SchemaMigrator` are proved in CI, where the image is run against a real PostgreSQL: on an empty database, and on one made before migrations existed. A change to either is not verified until that job passes.
 - The database is changed only by adding a numbered SQL script to `src/HomeToSchool.Persistence/Migrations` (`003_...sql` next). Never edit a script that has been merged: databases that have run it will not run it again. `PlanDbContext` does not create tables, so its table and column names must match the scripts by hand, and a change to `StoredRun` or `StoredStopTick` needs a script in the same change.
 - Progress is what drivers have marked, set against what was planned. Do not add anything that calls a route early or late: nothing here knows where a vehicle is.

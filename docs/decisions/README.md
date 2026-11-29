@@ -96,7 +96,7 @@ Each entry below is a choice made while building version 0.1, with the short rea
 30. **A week is planned as five requests from the browser, and each day keeps its own plan.**
     Planning a week asks the API for one day at a time and keeps the results by date. Each day shows as soon as it is ready, a slow week never ties up one long request, and the API stays as it was: one plan for one day. Looking at another day shows that day's plan if it has one, and marking a pupil away drops only the plan for that date. The cost is that the days know nothing of each other, so a pupil is not kept on the same vehicle through the week.
 
-31. **A run sheet is a link to one route of a saved run.**
+31. **A run sheet is a link to one route of a saved run.** *Changed by 39 and 40: the link now carries a token, and the API builds the sheet.*
     The web app has no router, so a run sheet's address lives in the page's hash (`#/sheet/{run}/{route}`) and the app shows the sheet alone when it sees one. It is built in the browser from the saved run the API already serves, so there is no new endpoint and the sheet can never disagree with the saved plan. Only a saved run has sheets, because only a saved run has an address that still means something tomorrow.
 
 32. **A run sheet has no links to a maps app.**
@@ -116,6 +116,18 @@ Each entry below is a choice made while building version 0.1, with the short rea
 
 37. **Progress never says a route is late.**
     The board sets what drivers have marked against the times that were planned and stops there. Telling early from late needs to know where the vehicle is and when the mark was really made, and a mark is only someone tapping a phone. Claiming more would be the same mistake as quoting the worst-case saving as a real one.
+
+38. **The office signs in. Signing in is always on.**
+    Everything under `/api` needs a signed-in office unless it is marked as open, so a new endpoint is closed by default. Sign-in is ASP.NET Core's own cookie authentication, with no package added. There is one office account, its password hashed in memory with the framework's password hasher. The password comes from configuration, or is made up at start-up and written once in the log, so the repository holds no password and a fresh copy is never open to the world. A table of users with roles, and the council's own sign-in through OpenID Connect, are what a real deployment would use. They are on the roadmap, and nothing here stands in their way.
+
+39. **A driver gets a private link, not an account.**
+    Making every driver remember a password to tick off stops would be a reason not to use the sheet. The office makes a link for a route, and the link's token is the key: 24 random bytes, good for ten days, opening that one route's sheet and its stop marks and nothing else. Only a hash of the token is stored, so the database holds nothing that would open a sheet. The weakness is the usual one for such links: whoever is forwarded it gets in. So a link opens very little, and dies with its run.
+
+40. **The API builds the run sheet, so a phone is sent only its own route.**
+    The sheet used to be built in the browser from the whole saved run, which meant sending every pupil's home to every driver's phone. `DriverSheet`, in Core, now builds it on the server and sends only what one route needs: no other route, and no coordinates at all. A test holds it to that.
+
+41. **The cookie is the only thing that says who you are, so it is locked down.**
+    It is HTTP-only, `SameSite=Strict`, and sent with every request by the browser alone. A request that is not signed in gets a 401 to act on, not a redirect to a page, because this is an API. `SameSite=Strict` and JSON-only bodies are the defence against another site making requests in the office's name. Signing in is limited to ten tries a minute from one address. The web app treats any 401 as "you are signed out" and shows the sign-in page.
 
 ## Template
 

@@ -60,24 +60,74 @@ jobs:
 
       # Proves the image starts and that the optimiser's native library loads on Linux:
       # plan a small scenario and check every pupil is placed with no rule broken.
+      # The office password for the containers below is made up fresh for each run of
+      # this job and kept out of the log. Nothing here is a real credential.
+      - name: Make up a password for this run
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "OFFICE_PASSWORD=$password" >> "$GITHUB_ENV"
+          jq --null-input --arg password "$password" '{username: "office", password: $password}' > sign-in.json
+
       - name: Smoke test
         run: |
-          docker run --detach --name app --publish 8080:8080 home-to-school:ci
+          docker run --detach --name app --publish 8080:8080 \
+            --env "Auth__OfficePassword=$OFFICE_PASSWORD" home-to-school:ci
 
           for attempt in $(seq 1 30); do
             curl --silent --fail http://localhost:8080/healthz && break
             sleep 1
           done
 
-          curl --silent --fail "http://localhost:8080/api/scenarios/sample?pupils=8&seed=7" --output scenario.json
+          status_of() {
+            curl --silent --output /dev/null --write-out '%{http_code}' "$@"
+          }
+          json=(--header "Content-Type: application/json")
+
+          # Nothing but the page, the health check and the sign-in is open to someone who has not signed in.
+          test "$(status_of http://localhost:8080/)" = "200"
+          test "$(status_of http://localhost:8080/api/runs)" = "401"
+          test "$(status_of "http://localhost:8080/api/scenarios/sample?pupils=8")" = "401"
+          test "$(status_of --request POST "${json[@]}" --data '{}' http://localhost:8080/api/plans)" = "401"
+          test "$(status_of --request POST "${json[@]}" --data '{"username": "office", "password": "not-the-password"}' http://localhost:8080/api/session)" = "401"
+
+          # Signing in gives a cookie that the rest of this step carries.
+          curl --silent --fail --cookie-jar cookies.txt --request POST "${json[@]}" --data @sign-in.json \
+            http://localhost:8080/api/session | jq --exit-status '.username == "office"'
+          grep --quiet '#HttpOnly_' cookies.txt
+
+          curl --silent --fail --cookie cookies.txt "http://localhost:8080/api/scenarios/sample?pupils=8&seed=7" --output scenario.json
           jq --null-input --slurpfile scenario scenario.json \
             '{scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' > request.json
 
-          curl --silent --fail --request POST --header "Content-Type: application/json" \
+          curl --silent --fail --cookie cookies.txt --request POST "${json[@]}" \
             --data @request.json http://localhost:8080/api/plans --output plan.json
 
           jq '.summary' plan.json
           jq --exit-status '.summary.pupilsAssigned == 8 and (.validationIssues | length) == 0' plan.json
+
+          # Signing out ends it.
+          test "$(status_of --cookie cookies.txt --cookie-jar cookies.txt --request DELETE http://localhost:8080/api/session)" = "204"
+          test "$(status_of --cookie cookies.txt http://localhost:8080/api/runs)" = "401"
+
+      # With no password set, the app makes one up, says so once in its log, and that password works.
+      - name: A made-up password when none is set
+        run: |
+          docker run --detach --name app-default --publish 8083:8080 home-to-school:ci
+
+          for attempt in $(seq 1 30); do
+            curl --silent --fail http://localhost:8083/healthz && break
+            sleep 1
+          done
+
+          made_up=$(docker logs app-default 2>&1 | grep --only-matching --perl-regexp 'with the password \K[A-Za-z0-9]+' | head -1)
+          test "${#made_up}" = "20"
+          test "$(docker logs app-default 2>&1 | grep --count 'has been made up for this run')" = "1"
+
+          jq --null-input --arg password "$made_up" '{username: "office", password: $password}' \
+            | curl --silent --fail --request POST --header "Content-Type: application/json" --data @- \
+                http://localhost:8083/api/session | jq --exit-status '.username == "office"'
+          docker rm --force app-default
 
       # Proves the PostgreSQL store against a real database: save a run, restart the
       # app, and check the run comes back whole. The password is for this throwaway
@@ -96,6 +146,7 @@ jobs:
 
           docker run --detach --name app-db --network planner --publish 8081:8080 \
             --env "ConnectionStrings__Database=Host=db;Username=planner;Password=planner;Database=planner" \
+            --env "Auth__OfficePassword=$OFFICE_PASSWORD" \
             home-to-school:ci
 
           wait_for_app() {
@@ -115,22 +166,48 @@ jobs:
             curl --silent --output /dev/null --write-out '%{http_code}' "$@"
           }
 
+          sign_in() {
+            curl --silent --fail --cookie-jar db-cookies.txt --request POST --header "Content-Type: application/json" \
+              --data @sign-in.json http://localhost:8081/api/session > /dev/null
+          }
+
+          # The office's requests carry its cookie. A driver's requests carry nothing.
+          office=(--cookie db-cookies.txt)
+
           wait_for_app
           curl --silent --fail http://localhost:8081/api/info | jq --exit-status '.runStore == "PostgreSQL"'
+          sign_in
 
-          # On an empty database, starting the app runs both migration scripts, in order.
-          test "$(ask_db "SELECT string_agg(version::text, ',' ORDER BY version) FROM schema_migrations")" = "1,2"
+          # On an empty database, starting the app runs every migration script, in order.
+          test "$(ask_db "SELECT string_agg(version::text, ',' ORDER BY version) FROM schema_migrations")" = "1,2,3"
 
           jq --null-input --slurpfile scenario scenario.json \
             '{name: "CI run", scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' > save.json
-          curl --silent --fail --request POST --header "Content-Type: application/json" \
+          curl --silent --fail "${office[@]}" --request POST --header "Content-Type: application/json" \
             --data @save.json http://localhost:8081/api/runs --output saved.json
           jq '{id, name, summary: .result.summary}' saved.json
           id=$(jq --raw-output '.id' saved.json)
 
-          # A driver marks the first stop of route 1 as done. Marking it again changes nothing,
+          # The office makes a link to route 1 for its driver. Only the hash of its token is stored.
+          token=$(curl --silent --fail "${office[@]}" --request POST "http://localhost:8081/api/runs/$id/routes/1/sheet-link" | jq --raw-output '.token')
+          test "${#token}" = "32"
+          test "$(ask_db "SELECT count(*) FROM sheet_links")" = "1"
+          test "$(ask_db "SELECT count(*) FROM sheet_links WHERE \"TokenHash\" = '$token'")" = "0"
+          test "$(status_of --request POST "http://localhost:8081/api/runs/$id/routes/1/sheet-link")" = "401"
+
+          # The driver, who is not signed in, opens that route's sheet and nothing else.
+          sheet="http://localhost:8081/api/sheets/$token"
+          curl --silent --fail "$sheet" --output sheet.json
+          jq --exit-status '.routeNumber == 1 and .runName == "CI run" and (.stops | length) > 2
+            and .stops[0].title == "Leave the depot" and (has("scenario") | not)' sheet.json
+          test "$(grep --count 'latitude' sheet.json)" = "0"
+          test "$(status_of "http://localhost:8081/api/runs/$id")" = "401"
+          test "$(status_of "http://localhost:8081/api/runs/$id/progress")" = "401"
+          test "$(status_of "http://localhost:8081/api/sheets/$(openssl rand -hex 16)")" = "404"
+
+          # The driver marks the first stop as done. Marking it again changes nothing,
           # and a stop the route does not have is refused.
-          stop="http://localhost:8081/api/runs/$id/routes/1/stops"
+          stop="$sheet/stops"
           mark=(--request PUT --header "Content-Type: application/json" --data '{"done": true}')
           test "$(status_of "${mark[@]}" "$stop/0")" = "204"
           first=$(ask_db 'SELECT "DoneAtUtc" FROM stop_ticks')
@@ -142,9 +219,15 @@ jobs:
           docker restart app-db
           wait_for_app
 
-          # Restarting ran no script a second time, and the mark is still there.
-          test "$(ask_db "SELECT count(*) FROM schema_migrations")" = "2"
-          curl --silent --fail "http://localhost:8081/api/runs/$id/progress" --output progress.json
+          # Restarting ran no script a second time. The driver's link still works, because it
+          # is kept in the database. The office has to sign in again, because its cookie was
+          # sealed with a key the old process took with it.
+          test "$(ask_db "SELECT count(*) FROM schema_migrations")" = "3"
+          curl --silent --fail "$sheet" | jq --exit-status '.stops[0].done == true and .stops[1].done == false'
+          test "$(status_of "${office[@]}" http://localhost:8081/api/runs)" = "401"
+          sign_in
+
+          curl --silent --fail "${office[@]}" "http://localhost:8081/api/runs/$id/progress" --output progress.json
           jq --exit-status '.name == "CI run"
             and .routes[0].status == "OnTheRoad"
             and .routes[0].stopsDone == 1
@@ -156,24 +239,26 @@ jobs:
           test "$(ask_db 'SELECT count(*) FROM stop_ticks')" = "0"
           test "$(status_of "${mark[@]}" "$stop/1")" = "204"
 
-          curl --silent --fail http://localhost:8081/api/runs \
+          curl --silent --fail "${office[@]}" http://localhost:8081/api/runs \
             | jq --exit-status --arg id "$id" 'length == 1 and .[0].id == $id and .[0].name == "CI run" and .[0].pupilsAssigned == 8'
 
-          curl --silent --fail "http://localhost:8081/api/runs/$id" --output run.json
+          curl --silent --fail "${office[@]}" "http://localhost:8081/api/runs/$id" --output run.json
           jq --exit-status '(.scenario.pupils | length) == 8
             and .result.summary.pupilsAssigned == 8
             and (.result.validationIssues | length) == 0
             and .result.plan.routes[0].stops[0].kind == "Depot"
             and .options.solverTimeLimitSeconds == 2' run.json
 
-          # Deleting the run takes its marks with it.
-          test "$(status_of --request DELETE "http://localhost:8081/api/runs/$id")" = "204"
-          test "$(status_of "http://localhost:8081/api/runs/$id")" = "404"
-          test "$(status_of "http://localhost:8081/api/runs/$id/progress")" = "404"
+          # Deleting the run takes its marks and its links with it, so the driver's link stops working.
+          test "$(status_of "${office[@]}" --request DELETE "http://localhost:8081/api/runs/$id")" = "204"
+          test "$(status_of "${office[@]}" "http://localhost:8081/api/runs/$id")" = "404"
+          test "$(status_of "${office[@]}" "http://localhost:8081/api/runs/$id/progress")" = "404"
           test "$(ask_db 'SELECT count(*) FROM stop_ticks')" = "0"
+          test "$(ask_db 'SELECT count(*) FROM sheet_links')" = "0"
+          test "$(status_of "$sheet")" = "404"
 
       # A database made before migrations existed has the runs table and nothing else. Starting
-      # the app against it must keep its runs, record the first script as done and run the second.
+      # the app against it must keep its runs, record the first script as done and run the rest.
       - name: An older database is brought up to date
         run: |
           docker run --detach --name db-old --network planner \
@@ -209,6 +294,7 @@ jobs:
 
           docker run --detach --name app-old --network planner --publish 8082:8080 \
             --env "ConnectionStrings__Database=Host=db-old;Username=planner;Password=planner;Database=planner" \
+            --env "Auth__OfficePassword=$OFFICE_PASSWORD" \
             home-to-school:ci
 
           for attempt in $(seq 1 60); do
@@ -220,9 +306,11 @@ jobs:
             docker exec db-old psql --username planner --dbname planner --tuples-only --no-align --command "$1"
           }
 
-          test "$(ask_db "SELECT string_agg(version::text, ',' ORDER BY version) FROM schema_migrations")" = "1,2"
-          test "$(ask_db "SELECT to_regclass('stop_ticks') IS NOT NULL")" = "t"
-          curl --silent --fail http://localhost:8082/api/runs \
+          test "$(ask_db "SELECT string_agg(version::text, ',' ORDER BY version) FROM schema_migrations")" = "1,2,3"
+          test "$(ask_db "SELECT to_regclass('stop_ticks') IS NOT NULL AND to_regclass('sheet_links') IS NOT NULL")" = "t"
+          curl --silent --fail --cookie-jar old-cookies.txt --request POST --header "Content-Type: application/json" \
+            --data @sign-in.json http://localhost:8082/api/session > /dev/null
+          curl --silent --fail --cookie old-cookies.txt http://localhost:8082/api/runs \
             | jq --exit-status 'length == 1 and .[0].name == "From before migrations" and .[0].dailyCost == 412.5 and .[0].vehiclesUsed == 3'
 
       - name: Container logs

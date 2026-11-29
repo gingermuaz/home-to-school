@@ -54,7 +54,7 @@ public interface IPlanStore
 
     Task<SavedRun?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Deleting a run also removes the stops marked as done on it.</summary>
+    /// <summary>Deleting a run also removes the stops marked as done on it and the links to its run sheets.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>The stops marked as done on a run's routes. Empty if there are none, or no such run.</summary>
@@ -65,6 +65,12 @@ public interface IPlanStore
     /// The caller checks first that the run has that route and stop (see <see cref="RunProgress.HasStop"/>).
     /// </summary>
     Task SetTickAsync(Guid runId, int routeNumber, int stopIndex, bool done, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a link to a route's run sheet under the hash of its token (see <see cref="SheetAccess"/>).</summary>
+    Task AddSheetLinkAsync(string tokenHash, SheetLink link, CancellationToken cancellationToken = default);
+
+    /// <summary>The link recorded under that hash, expired or not, or null if there is none.</summary>
+    Task<SheetLink?> FindSheetLinkAsync(string tokenHash, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared rules for a run's name, so every store treats it the same way.</summary>

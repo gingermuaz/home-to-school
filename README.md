@@ -43,9 +43,21 @@ Without a date, every pupil is planned, whatever their travel days. A weekend da
 
 ### The driver's run sheet
 
-A plan is only useful once it reaches the person driving it. Every route of a saved run has a run sheet with an address of its own, made to be opened on a phone: when to leave, each stop in order with its time, who gets on and what they need (a wheelchair space, the passenger assistant, to travel alone), who gets off at each school and when it starts. The driver marks each stop as done as they go. The marks are kept by the API, so they are still there after a reload and the office can see them.
+A plan is only useful once it reaches the person driving it. Every route of a saved run has a run sheet, made to be opened on a phone: when to leave, each stop in order with its time, who gets on and what they need (a wheelchair space, the passenger assistant, to travel alone), who gets off at each school and when it starts. The driver marks each stop as done as they go. The marks are kept by the API, so they are still there after a reload and the office can see them.
+
+A driver does not sign in. The office makes a private link for a route and sends it to that route's driver. The link opens that one run sheet and nothing else, and the API sends the driver's phone only what is on that route: no other pupil's home, and no coordinates at all.
 
 If the plan was made without real road times, the sheet says its times are estimates.
+
+### Who can do what
+
+| | How they get in | What they can do |
+| --- | --- | --- |
+| The office | Signs in with a username and password | Everything: plan, save, open and delete runs, see progress, make links for drivers |
+| A driver | Opens the link the office sent | See their own route's run sheet and mark its stops as done |
+| Anyone else | | See the sign-in page |
+
+Nothing but the sign-in page, the health check and a driver's own link is open to someone who has not signed in.
 
 ### The progress board
 
@@ -104,7 +116,15 @@ flowchart LR
 docker compose up --build
 ```
 
-Open http://localhost:8080.
+Open http://localhost:8080 and sign in as `office`.
+
+No password is set in this repository. If you do not set one, the app makes one up each time it starts and writes it once in its log:
+
+```
+docker compose logs app | grep "password"
+```
+
+To choose your own, set `Auth__OfficePassword` (at least 12 characters) before starting, for example `Auth__OfficePassword='choose-your-own-here' docker compose up --build`. Put a real one in a secret store, not in a file in the repository.
 
 ### With real road times
 
@@ -156,8 +176,16 @@ cd web && npm test                            # the web app's date and attendanc
 | DELETE | `/api/runs/{id}` | Removes a saved run, and the stops marked as done on it. |
 | GET | `/api/runs/{id}/progress` | How far each route of a saved run has got: stops done, status and the next stop. |
 | PUT | `/api/runs/{id}/routes/{route}/stops/{stop}` | Body: `{ "done": true }`. Marks a stop as done, or as not done after all. Stops count from 0 at the depot. |
-| GET | `/api/info` | Which travel-time source and which store for saved runs are in use. |
-| GET | `/healthz` | Health check. |
+| POST | `/api/runs/{id}/routes/{route}/sheet-link` | Makes a private link to that route's run sheet. Returns its token once. |
+| GET | `/api/sheets/{token}` | **Open to the holder of the token.** The run sheet for that one route. |
+| PUT | `/api/sheets/{token}/stops/{stop}` | **Open to the holder of the token.** Body: `{ "done": true }`. Marks a stop on that route. |
+| POST | `/api/session` | **Open.** Body: `{ "username": "...", "password": "..." }`. Signs in and sets a cookie. Ten tries a minute. |
+| GET | `/api/session` | **Open.** Who is signed in, or a null username if nobody is. |
+| DELETE | `/api/session` | **Open.** Signs out. |
+| GET | `/api/info` | **Open.** Which travel-time source and which store for saved runs are in use. |
+| GET | `/healthz` | **Open.** Health check. |
+
+Everything not marked open needs the office to be signed in, and answers 401 otherwise.
 
 Planning is CPU-bound, so the API limits how many requests run at once (`Planning:MaxConcurrentRuns`) and answers 429 beyond a short queue. Saving a run plans it first, so it counts towards the same limit.
 
@@ -175,15 +203,19 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
 - **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
 - **A run sheet is a link, not a message.** Nothing sends it to a driver, and a sheet does not change if the day is planned again under a new name. A mark needs a signal: there is no queue for marks made while offline.
-- **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late, and anyone with a run sheet's link can mark its stops.
-- **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
+- **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late.
+- **One account for the whole office.** Everyone in the office shares one sign-in, so nothing records who did what, and there are no roles within the office.
+- **A driver's link is a key.** Whoever holds it can open that route's run sheet and mark its stops until it expires, ten days after it was made. A link cannot be cancelled on its own: deleting the run cancels all of its links.
+- **Restarting the app signs the office out.** The key that seals sign-in cookies is made afresh each time the app starts, and is not shared between copies of the app. Drivers' links are not affected.
+- **It expects HTTPS in front of it.** The app itself speaks plain HTTP, as is usual behind a proxy. Signing in over plain HTTP sends the password in the clear, which is fine on your own machine and nowhere else.
 - **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
 - **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
 
 ## Roadmap
 
 - Import a council's current routes and compare against those instead of the worst-case baseline.
-- Sign-in, so saved runs belong to someone.
+- An account for each person, through the council's own sign-in (OpenID Connect), with a record of who did what.
+- Cancel one driver's link, and keep the office signed in across a restart.
 - Compare two saved runs side by side.
 - Term dates and closure days.
 - Send a run sheet to its driver, and let marks made without a signal go through when it returns.
@@ -197,7 +229,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 
 ## Data protection
 
-Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
+Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. A driver's phone is sent only its own route, never the whole plan. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
 
 ## Credits
 

@@ -1,6 +1,6 @@
 import type { PlanResult, PlannedRoute, Scenario } from '../api'
 import { formatNumber, formatPounds, formatTime, plural, vehicleClassLabel, vehicleClassOf } from '../format'
-import { sheetLink } from '../sheet'
+import DriverLink from './DriverLink'
 
 interface Props {
   scenario: Scenario
@@ -77,15 +77,11 @@ function Timetable({ route, vehicleClass, savedRunId }: { route: PlannedRoute; v
           </li>
         ))}
       </ol>
-      <p className="sheet-link">
-        {savedRunId ? (
-          <a className="link" href={sheetLink(savedRunId, route.number)}>
-            Driver’s run sheet for route {route.number}
-          </a>
-        ) : (
-          'Save this run to get a run sheet a driver can open on a phone.'
-        )}
-      </p>
+      {savedRunId ? (
+        <DriverLink key={`${savedRunId}/${route.number}`} runId={savedRunId} routeNumber={route.number} />
+      ) : (
+        <p className="sheet-link">Save this run to get a run sheet a driver can open on a phone.</p>
+      )}
     </div>
   )
 }

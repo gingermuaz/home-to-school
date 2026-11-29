@@ -10,6 +10,10 @@ services:
   app:
     build: .
     image: home-to-school:local
+    environment:
+      # Passed through from your shell if you set it. Left unset, the app makes a password
+      # up as it starts and writes it once in its log. Never put a password in this file.
+      Auth__OfficePassword: ${Auth__OfficePassword:-}
     ports:
       - "8080:8080"
     restart: unless-stopped
