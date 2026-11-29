@@ -1,0 +1,32 @@
+# Adds a PostgreSQL database, so saved runs survive a restart.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.db.yml up --build
+#
+# The user name and password below are for running this on your own machine only.
+# Anything reachable by other people needs its own credentials, kept out of the repository.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: planner
+      POSTGRES_DB: planner
+    volumes:
+      - planner-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username planner --dbname planner"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    environment:
+      ConnectionStrings__Database: "Host=db;Username=planner;Password=planner;Database=planner"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  planner-data:

@@ -1,3 +1,4 @@
+using HomeToSchool.Core.Compliance;
 using HomeToSchool.Core.Domain;
 using HomeToSchool.Core.Travel;
 
@@ -39,6 +40,11 @@ public static class PlanValidator
             {
                 issues.Add($"{name}: must start and end at the depot and call somewhere in between.");
                 continue;
+            }
+
+            if (options.ServiceDate is DateOnly serviceDate && !ComplianceEvaluator.IsUsableOn(vehicle, serviceDate))
+            {
+                issues.Add($"{name}: vehicle is out of compliance on {serviceDate:d MMMM yyyy} and should not be used.");
             }
 
             CheckStops(issues, name, route, vehicle, pupilsById, schoolsById, locations, matrix, options, delivered);

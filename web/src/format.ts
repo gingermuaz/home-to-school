@@ -10,6 +10,17 @@ export const formatNumber = (value: number) => number.format(value)
 /** "07:35:03" from the API becomes "07:35". */
 export const formatTime = (time: string) => time.slice(0, 5)
 
+const dateTime = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** "2026-11-29T04:10:00Z" becomes "29 Nov 2026, 04:10", in the reader's own time zone. */
+export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
+
 /** Large sums in words a person would say: £529,654 becomes "£530,000". */
 export function formatRoundPounds(value: number): string {
   const step = Math.abs(value) >= 100_000 ? 10_000 : 1_000

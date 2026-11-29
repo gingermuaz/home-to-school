@@ -111,6 +111,37 @@ export interface PlanningOptions {
   solverTimeLimitSeconds: number
 }
 
+/** A saved run as it appears in a list: headline figures only. */
+export interface SavedRunSummary {
+  id: string
+  createdAtUtc: string
+  name: string
+  pupils: number
+  pupilsAssigned: number
+  vehiclesUsed: number
+  dailyCost: number
+  dailySaving: number
+  travelSource: string
+}
+
+/** A saved run in full: what was asked for and what came back. */
+export interface SavedRun {
+  id: string
+  createdAtUtc: string
+  name: string
+  scenario: Scenario
+  options: PlanningOptions
+  result: PlanResult
+}
+
+export interface ApiInfo {
+  name: string
+  travelTimeSource: string
+  maxPupils: number
+  /** Where saved runs are kept: "in-memory" or "PostgreSQL". */
+  runStore: string
+}
+
 /** Turns an API error response into one readable message. */
 async function failure(response: Response): Promise<Error> {
   try {
@@ -138,6 +169,43 @@ export async function requestPlan(scenario: Scenario, options: PlanningOptions, 
     body: JSON.stringify({ scenario, options }),
     signal,
   })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+/** Plans the scenario and keeps the result under a name. What comes back is exactly what was saved. */
+export async function saveRun(name: string, scenario: Scenario, options: PlanningOptions, signal?: AbortSignal): Promise<SavedRun> {
+  const response = await fetch('/api/runs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, scenario, options }),
+    signal,
+  })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+export async function fetchRuns(signal?: AbortSignal): Promise<SavedRunSummary[]> {
+  const response = await fetch('/api/runs', { signal })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+export async function fetchRun(id: string, signal?: AbortSignal): Promise<SavedRun> {
+  const response = await fetch(`/api/runs/${id}`, { signal })
+  if (response.status === 404) throw new Error('That run is no longer saved. It may have been deleted.')
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+/** A run that has already gone counts as deleted. */
+export async function deleteRun(id: string): Promise<void> {
+  const response = await fetch(`/api/runs/${id}`, { method: 'DELETE' })
+  if (!response.ok && response.status !== 404) throw await failure(response)
+}
+
+export async function fetchInfo(signal?: AbortSignal): Promise<ApiInfo> {
+  const response = await fetch('/api/info', { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }

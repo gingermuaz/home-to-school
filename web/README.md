@@ -23,7 +23,9 @@ This writes the built app to `../src/HomeToSchool.Api/wwwroot`, where the API se
 
 ## Structure
 
-- `src/api.ts` has the types and the two API calls.
+- `src/api.ts` has the types and the API calls.
+- `src/usePlanner.ts` holds the planner's state. It sits above the views, so a plan is still there after a look at another tab.
+- `src/components/SavedRuns.tsx` lists saved runs and reopens or deletes them.
 - `src/components/RouteMap.tsx` draws the map. Routes are coloured by vehicle class.
 - `src/components/Comparison.tsx` draws the shared-versus-alone bars.
 - `src/components/RouteList.tsx` lists routes and draws the timetable for the chosen one.

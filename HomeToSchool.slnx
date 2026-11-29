@@ -3,6 +3,7 @@
     <Project Path="src/HomeToSchool.Api/HomeToSchool.Api.csproj" />
     <Project Path="src/HomeToSchool.Core/HomeToSchool.Core.csproj" />
     <Project Path="src/HomeToSchool.Optimisation/HomeToSchool.Optimisation.csproj" />
+    <Project Path="src/HomeToSchool.Persistence/HomeToSchool.Persistence.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HomeToSchool.Tests/HomeToSchool.Tests.csproj" />

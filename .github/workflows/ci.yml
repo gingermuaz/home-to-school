@@ -26,7 +26,8 @@ jobs:
 
       - run: dotnet restore HomeToSchool.slnx
       - run: dotnet build HomeToSchool.slnx --configuration Release --no-restore
-      - run: dotnet test HomeToSchool.slnx --configuration Release --no-build
+      # global.json opts in to the Microsoft Testing Platform runner, which takes the solution as an option.
+      - run: dotnet test --solution HomeToSchool.slnx --configuration Release --no-build
 
   web:
     name: Lint and build (web)
@@ -77,6 +78,62 @@ jobs:
           jq '.summary' plan.json
           jq --exit-status '.summary.pupilsAssigned == 8 and (.validationIssues | length) == 0' plan.json
 
+      # Proves the PostgreSQL store against a real database: save a run, restart the
+      # app, and check the run comes back whole. The password is for this throwaway
+      # database only, which lives and dies with the job.
+      - name: Saved runs survive a restart
+        run: |
+          docker network create planner
+          docker run --detach --name db --network planner \
+            --env POSTGRES_USER=planner --env POSTGRES_PASSWORD=planner --env POSTGRES_DB=planner \
+            postgres:17
+
+          for attempt in $(seq 1 30); do
+            docker exec db pg_isready --username planner --dbname planner && break
+            sleep 1
+          done
+
+          docker run --detach --name app-db --network planner --publish 8081:8080 \
+            --env "ConnectionStrings__Database=Host=db;Username=planner;Password=planner;Database=planner" \
+            home-to-school:ci
+
+          wait_for_app() {
+            for attempt in $(seq 1 60); do
+              curl --silent --fail http://localhost:8081/healthz && return 0
+              sleep 1
+            done
+            return 1
+          }
+
+          wait_for_app
+          curl --silent --fail http://localhost:8081/api/info | jq --exit-status '.runStore == "PostgreSQL"'
+
+          jq --null-input --slurpfile scenario scenario.json \
+            '{name: "CI run", scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' > save.json
+          curl --silent --fail --request POST --header "Content-Type: application/json" \
+            --data @save.json http://localhost:8081/api/runs --output saved.json
+          jq '{id, name, summary: .result.summary}' saved.json
+          id=$(jq --raw-output '.id' saved.json)
+
+          docker restart app-db
+          wait_for_app
+
+          curl --silent --fail http://localhost:8081/api/runs \
+            | jq --exit-status --arg id "$id" 'length == 1 and .[0].id == $id and .[0].name == "CI run" and .[0].pupilsAssigned == 8'
+
+          curl --silent --fail "http://localhost:8081/api/runs/$id" --output run.json
+          jq --exit-status '(.scenario.pupils | length) == 8
+            and .result.summary.pupilsAssigned == 8
+            and (.result.validationIssues | length) == 0
+            and .result.plan.routes[0].stops[0].kind == "Depot"
+            and .options.solverTimeLimitSeconds == 2' run.json
+
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --request DELETE "http://localhost:8081/api/runs/$id")" = "204"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:8081/api/runs/$id")" = "404"
+
       - name: Container logs
         if: always()
-        run: docker logs app
+        run: |
+          docker logs app
+          docker logs app-db || true
+          docker logs db || true

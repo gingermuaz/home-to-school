@@ -17,6 +17,7 @@ WORKDIR /repo
 COPY Directory.Build.props ./
 COPY src/HomeToSchool.Core/HomeToSchool.Core.csproj src/HomeToSchool.Core/
 COPY src/HomeToSchool.Optimisation/HomeToSchool.Optimisation.csproj src/HomeToSchool.Optimisation/
+COPY src/HomeToSchool.Persistence/HomeToSchool.Persistence.csproj src/HomeToSchool.Persistence/
 COPY src/HomeToSchool.Api/HomeToSchool.Api.csproj src/HomeToSchool.Api/
 RUN dotnet restore src/HomeToSchool.Api/HomeToSchool.Api.csproj
 COPY src/ src/

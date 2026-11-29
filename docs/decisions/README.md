@@ -46,10 +46,37 @@ Each entry below is a choice made while building version 0.1, with the short rea
     The API serves the built React app from `wwwroot`. One thing to build, version and deploy. Split them if the front end ever needs its own release cycle or a CDN.
 
 14. **Stateless and synchronous for version 0.1.**
-    No database and no job queue until there is something worth persisting. A concurrency limit protects the server in the meantime.
+    No database and no job queue until there is something worth persisting. A concurrency limit protects the server in the meantime. *Superseded in part by 19: runs can now be saved. Planning is still synchronous.*
 
 15. **.NET 11 as the target.**
     It is the current release. .NET 10 (long-term support) would be the more conservative choice for a system that needs the longest support window.
+
+16. **Compliance is a property of the vehicle, and a missing check does not block it.**
+    Each vehicle carries its own checks, defaulting to none (so nothing already built changed). A vehicle is blocked only when a check it *does* hold has lapsed; a check that is absent from the records is surfaced but never used to keep a vehicle off the road, because a gap in paperwork is not evidence of a fault. Which checks a vehicle is expected to hold is derived from the vehicle itself (a lift inspection only for a vehicle with a lift, a passenger-assistant DBS only for a crewed one).
+
+17. **Compliance-aware planning is a planning rule, so it lives in two places.**
+    When a service date is given, the problem builder keeps a lapsed vehicle out of planning and `PlanValidator` independently rejects any plan that uses one, with tests on both sides — the same pattern as every other rule. The service date is optional (`PlanningOptions.ServiceDate`); left unset, compliance is ignored and planning behaves exactly as before.
+
+18. **The compliance feature list was built from public descriptions, with synthetic data.**
+    The capabilities (compliance tracking and so on) are generic to transport-management software and were built from published feature descriptions, not by copying any operator's live system. No real fleet, licence or DBS data is used anywhere.
+
+19. **Saved runs sit behind an interface: in memory by default, PostgreSQL when configured.**
+    `IPlanStore` lives in Core with an in-memory implementation, so the app still runs with nothing installed and the tests need no database. Setting a connection string switches to PostgreSQL. This is the same shape as the road network, which uses OSRM when configured and an estimate otherwise.
+
+20. **A saved run is one row: headline figures in columns, the rest as JSON.**
+    A run is written once and read back whole, so it does not need a table per route and stop. The figures a list shows have their own columns, so listing runs never opens the JSON. The cost is that the database cannot answer questions about individual routes or pupils. Move to proper tables when something needs that.
+
+21. **The database schema is created on first start, with no migrations yet.**
+    `EnsureCreated` is enough for one table that has never changed, and avoids carrying migration files nobody has needed. It cannot alter an existing table, so the first change to the shape of a saved run has to bring migrations in with it.
+
+22. **Entity Framework stays in its own project.**
+    `HomeToSchool.Persistence` is the only project that references it, as `HomeToSchool.Optimisation` is for OR-Tools. Core keeps no package dependencies and the planning logic never sees the database.
+
+23. **A run is saved by planning it, not by posting a finished plan.**
+    The web app asks for a name before planning and sends the scenario to `POST /api/runs`, which plans and saves in one step and returns the saved run. The obvious alternative, a "save" button that posts the plan already on screen, would have the server store costs and savings it had not worked out. The search is time-limited, so planning again to check them would give a different plan. The cost is that a plan made without a name has to be planned again to be kept.
+
+24. **The planner's state lives above the views.**
+    `usePlanner` is called once in `App`, not inside the planner view, so a plan survives a visit to another tab and a saved run can be handed to the planner from the saved-runs screen. Views are still mounted one at a time, which keeps the map simple.
 
 ## Template
 

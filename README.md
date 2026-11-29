@@ -30,6 +30,12 @@ It then compares the result with a baseline in which every pupil has a vehicle t
 
 **That baseline is a worst case, not the status quo.** Councils already share most runs, so the percentage saved against it is a yardstick for the planner, not a claim about what any council would save. The useful comparison is against a council's actual current routes, which is on the roadmap.
 
+### Fleet compliance
+
+A SEND operator has to keep every vehicle and its crew legal: MOT, insurance, tax and lift inspections on the vehicle, licence and DBS on the driver and any passenger assistant. The **Fleet compliance** view evaluates a fleet on a chosen date and shows what is in date, what is close to lapsing and what has lapsed, with the vehicles that need chasing listed first.
+
+This is wired into planning. When a plan is asked for with a service date, a vehicle whose recorded compliance has lapsed on that date is kept out of planning, and (as with every rule here) `PlanValidator` checks independently that no plan uses one. A check that is simply missing from the records is shown but does not block a vehicle, because a gap in paperwork is not proof of a fault.
+
 ## How it works
 
 ```mermaid
@@ -43,12 +49,16 @@ flowchart LR
     Solver -->|"RoutingSolution"| Planner
     Planner --> Validator["PlanValidator<br/>independent rule check"]
     Planner --> Baseline["Baseline and savings"]
+    API -->|"saved runs"| Store{"Run store"}
+    Store -->|"if configured"| Postgres["PostgreSQL"]
+    Store -->|"otherwise"| Memory["In memory"]
 ```
 
 1. **Travel times.** The planner asks for a time and distance matrix between every home, school and the depot. With an [OSRM](https://project-osrm.org) server configured these are real road figures from OpenStreetMap. Without one it falls back to a straight-line estimate and says so in the response and on screen.
 2. **Optimisation.** The scenario is turned into a pickup-and-delivery problem with time windows and solved with [Google OR-Tools](https://developers.google.com/optimization/routing). The objective is money: a day rate for each vehicle used plus a rate per kilometre.
 3. **Independent check.** Every plan is re-checked against all the rules by `PlanValidator`, which shares no code with the optimiser. If the two ever disagree, the response says so and the UI refuses to present the plan as usable.
 4. **Comparison.** The plan is costed against the single-occupancy baseline, counting only pupils the plan actually carries.
+5. **Saving.** Name a run before planning it and it is kept with the scenario and options that produced it. The saved-runs screen lists them and reopens any of them on the map. Runs go to PostgreSQL if a database is configured and are held in memory if not, and the screen says which.
 
 ### Layout
 
@@ -56,10 +66,11 @@ flowchart LR
 | --- | --- |
 | `src/HomeToSchool.Core` | Domain model, problem building, validation, baseline and costing. No package dependencies. |
 | `src/HomeToSchool.Optimisation` | The OR-Tools adapter. The only project that references OR-Tools. |
+| `src/HomeToSchool.Persistence` | The PostgreSQL store for saved runs. The only project that references Entity Framework. |
 | `src/HomeToSchool.Api` | ASP.NET Core API. Also serves the built web app. |
 | `tests/HomeToSchool.Tests` | xUnit tests, including ones that run the real optimiser. |
 | `web` | React web app: map, comparison and route timetables. |
-| `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build and optional OSRM server. |
+| `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build, optional OSRM server and optional database. |
 | `.github` | CI pipeline and Dependabot configuration. |
 
 ## Running it
@@ -80,6 +91,16 @@ docker compose -f docker-compose.yml -f docker-compose.osrm.yml up --build
 ```
 
 The first command downloads the West Midlands extract from [Geofabrik](https://download.geofabrik.de/europe/united-kingdom/england.html) (around 100 MB) and pre-processes it, which takes a few minutes. If the download fails, check the region path on that page and pass it with `-Region`.
+
+### With saved runs kept in a database
+
+```
+docker compose -f docker-compose.yml -f docker-compose.db.yml up --build
+```
+
+This adds PostgreSQL, and the planner creates its one table on first start. Without it, saved runs are kept in memory and are gone when the app stops. `GET /api/info` says which store is in use.
+
+To use a database of your own, set the `ConnectionStrings__Database` environment variable to a PostgreSQL connection string. The credentials in `docker-compose.db.yml` are for your own machine only.
 
 ### For development
 
@@ -103,11 +124,18 @@ dotnet test
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/scenarios/sample?pupils=60&seed=42` | A made-up scenario. The same seed always gives the same one. |
+| GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
 | POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. |
-| GET | `/api/info` | Which travel-time source is configured. |
+| POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |
+| GET | `/api/runs?limit=50` | Saved runs, most recent first, with headline figures only. |
+| GET | `/api/runs/{id}` | One saved run in full: the scenario, the options and the result. |
+| DELETE | `/api/runs/{id}` | Removes a saved run. |
+| GET | `/api/info` | Which travel-time source and which store for saved runs are in use. |
 | GET | `/healthz` | Health check. |
 
-Planning is CPU-bound, so the API limits how many requests run at once (`Planning:MaxConcurrentRuns`) and answers 429 beyond a short queue.
+Planning is CPU-bound, so the API limits how many requests run at once (`Planning:MaxConcurrentRuns`) and answers 429 beyond a short queue. Saving a run plans it first, so it counts towards the same limit.
+
+A saved run's daily saving is measured against the single-occupancy baseline, which is a deliberate worst case, and each run records where its travel times came from. Read the figures in a list of runs with both in mind.
 
 ## Assumptions and limits
 
@@ -118,12 +146,16 @@ Planning is CPU-bound, so the API limits how many requests run at once (`Plannin
 - **Not optimal, just good.** The optimiser is a heuristic search with a time limit. A longer search usually finds a cheaper plan.
 - **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
 - **Requests are synchronous.** A plan is computed while the request waits.
-- **No accounts and no stored data.** Nothing is saved between requests.
+- **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
+- **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
+- **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
 
 ## Roadmap
 
 - Import a council's current routes and compare against those instead of the worst-case baseline.
-- Save scenarios and plans (PostgreSQL), with sign-in.
+- Sign-in, so saved runs belong to someone.
+- Compare two saved runs side by side.
+- Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.
 - OpenAPI description and contract tests.
@@ -131,7 +163,7 @@ Planning is CPU-bound, so the API limits how many requests run at once (`Plannin
 
 ## Data protection
 
-Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
+Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
 
 ## Credits
 

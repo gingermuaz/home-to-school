@@ -34,6 +34,12 @@ public sealed record PlanningOptions
     /// </summary>
     public decimal ReturnTripFactor { get; init; } = 2m;
 
+    /// <summary>
+    /// The date the plan is for. When set, a vehicle whose recorded compliance has
+    /// lapsed on this date is left out of planning. When null, compliance is ignored.
+    /// </summary>
+    public DateOnly? ServiceDate { get; init; }
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
