@@ -15,6 +15,7 @@ public sealed class InMemoryPlanStore : IPlanStore
 
     // A sequence number gives a stable newest-first order even when two runs are saved in the same instant.
     private readonly ConcurrentDictionary<Guid, (SavedRun Run, long Sequence)> _runs = new();
+    private readonly ConcurrentDictionary<(Guid RunId, int RouteNumber, int StopIndex), DateTime> _ticks = new();
     private long _sequence;
 
     public string Name => StoreName;
@@ -40,6 +41,42 @@ public sealed class InMemoryPlanStore : IPlanStore
     public Task<SavedRun?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_runs.TryGetValue(id, out var entry) ? entry.Run : null);
 
-    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_runs.TryRemove(id, out _));
+    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var removed = _runs.TryRemove(id, out _);
+        foreach (var key in _ticks.Keys.Where(key => key.RunId == id))
+        {
+            _ticks.TryRemove(key, out _);
+        }
+
+        return Task.FromResult(removed);
+    }
+
+    public Task<IReadOnlyList<StopTick>> GetTicksAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<StopTick> ticks = _ticks
+            .Where(entry => entry.Key.RunId == runId)
+            .Select(entry => new StopTick(entry.Key.RouteNumber, entry.Key.StopIndex, entry.Value))
+            .OrderBy(tick => tick.RouteNumber)
+            .ThenBy(tick => tick.StopIndex)
+            .ToList();
+
+        return Task.FromResult(ticks);
+    }
+
+    public Task SetTickAsync(Guid runId, int routeNumber, int stopIndex, bool done, CancellationToken cancellationToken = default)
+    {
+        var key = (runId, routeNumber, stopIndex);
+        if (done)
+        {
+            // The first time a stop was marked is the one that is kept.
+            _ticks.TryAdd(key, DateTime.UtcNow);
+        }
+        else
+        {
+            _ticks.TryRemove(key, out _);
+        }
+
+        return Task.CompletedTask;
+    }
 }

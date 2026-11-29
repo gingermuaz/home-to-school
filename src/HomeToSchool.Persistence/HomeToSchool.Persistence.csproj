@@ -10,4 +10,9 @@
     <ProjectReference Include="..\HomeToSchool.Core\HomeToSchool.Core.csproj" />
   </ItemGroup>
 
+  <!-- The database scripts travel inside the assembly, named as SchemaMigrator looks for them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" LogicalName="Migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

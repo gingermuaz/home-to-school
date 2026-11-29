@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteRun, fetchInfo, fetchRun, fetchRuns, type SavedRun, type SavedRunSummary } from '../api'
 import { formatDateTime, formatNumber, formatPounds, plural } from '../format'
+import { boardLink } from '../sheet'
 import { describe } from '../usePlanner'
 
 interface Props {
@@ -187,6 +188,9 @@ export default function SavedRuns({ onOpen, onGoToPlanner }: Props) {
                         >
                           {busy === run.id ? 'Opening' : 'Open'}
                         </button>
+                        <a className="button small" href={boardLink(run.id)} aria-label={`Progress of ${run.name}`}>
+                          Progress
+                        </a>
                         <button
                           type="button"
                           className="button small"

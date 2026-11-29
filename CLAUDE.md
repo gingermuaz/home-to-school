@@ -26,9 +26,9 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 
 - `src/HomeToSchool.Core` holds the domain and all planning logic. It must not take package dependencies.
 - `src/HomeToSchool.Optimisation` is the only project allowed to reference OR-Tools. It implements `IRoutingSolver` and nothing else.
-- `src/HomeToSchool.Persistence` is the only project allowed to reference Entity Framework. It implements `IPlanStore` for PostgreSQL and nothing else.
+- `src/HomeToSchool.Persistence` is the only project allowed to reference Entity Framework and Npgsql. It implements `IPlanStore` for PostgreSQL and brings the database up to date (`SchemaMigrator`, with the scripts in `Migrations/`), and nothing else.
 - `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it.
-- Saved runs go through `IPlanStore` (in `Core/Storage`). `InMemoryPlanStore` is the default; `PostgresPlanStore` is used when `ConnectionStrings:Database` is set.
+- Saved runs, and the stops drivers mark as done on them, go through `IPlanStore` (in `Core/Storage`). `InMemoryPlanStore` is the default; `PostgresPlanStore` is used when `ConnectionStrings:Database` is set. `RunProgress` (also in `Core/Storage`) turns a run and its marks into what the progress board shows.
 - The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
 - `src/HomeToSchool.Core/Compliance` holds fleet compliance: `ComplianceEvaluator` and the report types. A vehicle's checks live on `Vehicle.Compliance`. When `PlanningOptions.ServiceDate` is set, a vehicle lapsed on that date is kept out of planning (builder) and that is checked independently (validator), like every other rule.
 
@@ -55,8 +55,9 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - A request is not a pupil. Requests are numbered over the pupils being planned, which is fewer than all pupils when a service date leaves some out. Go from a node to a pupil through `RoutingProblemBuilder.RequestOf` and `RoutingProblem.RequestPupil`, never by arithmetic on the node number.
 - `web/src/dates.ts` has `travelsOn` and `notTravellingOn`, copies of `Pupil.TravelsOn` and `Attendance.NotTravelling`, used to show a day before it is planned. Change both sides together, and the tests in `dates.test.ts`. Once there is a plan, the web app shows the API's list, not its own. Dates in the web app are "2026-11-30" strings read as local calendar days; do not pass them through `toISOString`.
 - The made-up attendance in `SyntheticScenarioGenerator` draws from its own random stream so that a seed still gives the same homes, schools and fleet. Keep new made-up data off the main stream for the same reason.
-- The unit tests never touch a database. `PostgresPlanStore` is proved in CI, where the image is run against a real PostgreSQL and a saved run must survive a restart. A change to it is not verified until that job passes.
-- The database schema is created with `EnsureCreated`, which cannot alter an existing table. Changing `StoredRun` means adding migrations first.
+- The unit tests never touch a database. `PostgresPlanStore` and `SchemaMigrator` are proved in CI, where the image is run against a real PostgreSQL: on an empty database, and on one made before migrations existed. A change to either is not verified until that job passes.
+- The database is changed only by adding a numbered SQL script to `src/HomeToSchool.Persistence/Migrations` (`003_...sql` next). Never edit a script that has been merged: databases that have run it will not run it again. `PlanDbContext` does not create tables, so its table and column names must match the scripts by hand, and a change to `StoredRun` or `StoredStopTick` needs a script in the same change.
+- Progress is what drivers have marked, set against what was planned. Do not add anything that calls a route early or late: nothing here knows where a vehicle is.
 - Saved runs are stored as JSON through `RunJson`. Renaming a property on `Scenario`, `PlanningOptions` or `PlanResult` breaks reading runs saved before the rename.
 - Saved runs hold the synthetic domain model only. The "never add real data" rule applies to anything written to the database too.
 - `dotnet test` runs in Microsoft Testing Platform mode (set in `global.json`), which xUnit v3 needs on the .NET 10 SDK and later. Pass the solution with `--solution`; the older `dotnet test HomeToSchool.slnx` form fails.
