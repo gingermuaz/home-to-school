@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchSampleScenario, requestPlan, saveRun, type PlanResult, type SavedRun, type Scenario } from './api'
-import { nextSchoolDay } from './dates'
+import { nextSchoolDay, withAbsence } from './dates'
 
 export interface ScenarioSettings {
   pupils: number
@@ -97,19 +97,32 @@ export function usePlanner() {
     }
   }
 
-  /** A plan is for one day, so choosing another day clears the plan on screen. */
-  function setDate(date: string) {
-    if (date === settings.date) return
-
+  /** Takes the plan off the screen, and stops one that is still being worked out, because it no longer fits. */
+  function clearPlan() {
     if (planning) {
       startRequest()
       setPlanning(false)
     }
 
-    setSettings((current) => ({ ...current, date }))
     setResult(null)
     setSaved(null)
     setSelectedRoute(null)
+  }
+
+  /** A plan is for one day, so choosing another day clears the plan on screen. */
+  function setDate(date: string) {
+    if (date === settings.date) return
+
+    clearPlan()
+    setSettings((current) => ({ ...current, date }))
+  }
+
+  /** Marks a pupil away on the day being planned, or cancels that. Either way the plan has to be made again. */
+  function setAway(pupilId: string, away: boolean) {
+    if (!scenario || !settings.date) return
+
+    clearPlan()
+    setScenario(withAbsence(scenario, pupilId, settings.date, away))
   }
 
   /** Puts a saved run on screen exactly as it was saved. */
@@ -134,6 +147,7 @@ export function usePlanner() {
     settings,
     setSettings,
     setDate,
+    setAway,
     runName,
     setRunName,
     scenario,

@@ -13,13 +13,14 @@ cd web
 npm install
 npm run dev        # http://localhost:5173, proxies /api to :5080
 npm run lint
+npm test           # Vitest, for the date and attendance logic
 npm run build      # writes to src/HomeToSchool.Api/wwwroot
 
 docker compose up --build                         # http://localhost:8080
 docker compose -f docker-compose.yml -f docker-compose.db.yml up --build   # the same, with PostgreSQL for saved runs
 ```
 
-Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm run build` before calling a change done.
+Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm test && npm run build` before calling a change done.
 
 ## Where things live
 
@@ -51,7 +52,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - `FirstSolutionStrategy.PathCheapestArc` finds no solution for this problem. Keep an insertion strategy.
 - The Docker image must stay glibc-based (not Alpine) for the OR-Tools native library.
 - A request is not a pupil. Requests are numbered over the pupils being planned, which is fewer than all pupils when a service date leaves some out. Go from a node to a pupil through `RoutingProblemBuilder.RequestOf` and `RoutingProblem.RequestPupil`, never by arithmetic on the node number.
-- `web/src/dates.ts` has `travelsOn`, a copy of `Pupil.TravelsOn` used only for the week at a glance. Change both together. Dates in the web app are "2026-11-30" strings read as local calendar days; do not pass them through `toISOString`.
+- `web/src/dates.ts` has `travelsOn` and `notTravellingOn`, copies of `Pupil.TravelsOn` and `Attendance.NotTravelling`, used to show a day before it is planned. Change both sides together, and the tests in `dates.test.ts`. Once there is a plan, the web app shows the API's list, not its own. Dates in the web app are "2026-11-30" strings read as local calendar days; do not pass them through `toISOString`.
 - The made-up attendance in `SyntheticScenarioGenerator` draws from its own random stream so that a seed still gives the same homes, schools and fleet. Keep new made-up data off the main stream for the same reason.
 - The unit tests never touch a database. `PostgresPlanStore` is proved in CI, where the image is run against a real PostgreSQL and a saved run must survive a restart. A change to it is not verified until that job passes.
 - The database schema is created with `EnsureCreated`, which cannot alter an existing table. Changing `StoredRun` means adding migrations first.

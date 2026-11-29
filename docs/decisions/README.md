@@ -87,6 +87,12 @@ Each entry below is a choice made while building version 0.1, with the short rea
 27. **A plan is for one day, so changing the date clears it.**
     The web app could have kept the old plan on screen with a "this is for another day" label. Clearing it is simpler and cannot mislead. The week at a glance is counted in the browser from the scenario, mirroring `Pupil.TravelsOn`, so looking across the week costs no planning. The plan itself is always decided by the API.
 
+28. **Marking a pupil away changes the scenario in the browser.**
+    The scenario already lives in the web app and is sent whole with each planning request, so an absence is one more date on a pupil there. No new endpoint and nothing stored: the change lasts until a new scenario is loaded, and is kept only inside a saved run. A real system would keep bookings on the server, with who changed what and when. That waits for sign-in.
+
+29. **The web app's date logic has unit tests of its own.**
+    The week at a glance and the day section are worked out in the browser, and dates are an easy place to be a day out. `dates.ts` treats a date as a calendar day and never as a moment, and Vitest checks it, including across a clock change. It is the only web code with unit tests, because it is the only web code with logic the API does not decide.
+
 ## Template
 
 ```markdown

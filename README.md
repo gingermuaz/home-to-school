@@ -35,6 +35,8 @@ It then compares the result with a baseline in which every pupil has a vehicle t
 
 A school run is a standing booking with daily changes: one pupil travels three days a week, another is away on Thursday. Give the planner a date and it plans exactly the pupils due to travel that day. The others are listed with the reason, and are never counted as pupils the plan failed to carry. The web app shows the week at a glance, with how many pupils are due to travel on each day.
 
+In the web app a pupil can be marked away for the day, or an absence cancelled, and the day planned again without them. The change is made to the scenario in the browser, so it lasts until a new scenario is loaded and is kept only as part of a saved run.
+
 Without a date, every pupil is planned, whatever their travel days. A weekend date gives an empty plan, because nobody travels.
 
 ### Fleet compliance
@@ -123,7 +125,8 @@ Or open `HomeToSchool.slnx` in Visual Studio and press F5. If the web app has be
 ### Tests
 
 ```
-dotnet test
+dotnet test --solution HomeToSchool.slnx      # the planner, with the real optimiser
+cd web && npm test                            # the web app's date and attendance logic
 ```
 
 ## API
@@ -165,7 +168,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Sign-in, so saved runs belong to someone.
 - Compare two saved runs side by side.
 - Plan a whole week in one go, with term dates and closure days.
-- Mark a pupil away from the web app and see the day's plan change.
+- Show what changed between two plans for the same day, for example after a pupil is marked away.
 - Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.

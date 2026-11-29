@@ -1,4 +1,4 @@
-import type { Pupil } from './api'
+import type { NotTravellingReason, Pupil, Scenario } from './api'
 
 // Dates travel as "2026-11-30" strings, the same form the API uses. They are always
 // read as local calendar days, never as moments in time, so no time zone can shift them.
@@ -50,11 +50,36 @@ export const formatShortDay = (iso: string) => shortDay.format(fromIsoDate(iso))
 /** "Monday 30 November 2026" */
 export const formatLongDay = (iso: string) => longDay.format(fromIsoDate(iso)).replace(',', '')
 
+// The three functions below mirror Pupil.HasTravelDay, Pupil.TravelsOn and Attendance.NotTravelling
+// in the API. They are used to show a day at a glance before planning. The plan itself is
+// always decided by the API.
+
+/** Whether the date falls on one of the days of the week the pupil travels. */
+export const hasTravelDay = (pupil: Pupil, iso: string) =>
+  pupil.travelDays.length === 0 ? !isWeekend(iso) : pupil.travelDays.includes(dayName(iso))
+
+/** Whether a pupil is due to travel on a date: it is one of their days and they are not away. */
+export const travelsOn = (pupil: Pupil, iso: string) => hasTravelDay(pupil, iso) && !pupil.absences.includes(iso)
+
+/** Who is left out of a day's plan, and why. */
+export function notTravellingOn(scenario: Scenario, iso: string): { pupilId: string; reason: NotTravellingReason }[] {
+  return scenario.pupils
+    .filter((pupil) => !travelsOn(pupil, iso))
+    .map((pupil) => ({ pupilId: pupil.id, reason: hasTravelDay(pupil, iso) ? 'Absent' : 'NotATravelDay' }))
+}
+
 /**
- * Whether a pupil is due to travel on a date. This mirrors Pupil.TravelsOn in the API and is
- * used only to show a day at a glance before planning. The plan itself is decided by the API.
+ * The same scenario with one pupil marked away on a date, or with that absence cancelled.
+ * Nothing else changes, and the scenario passed in is left as it was.
  */
-export function travelsOn(pupil: Pupil, iso: string): boolean {
-  const onTheirDays = pupil.travelDays.length === 0 ? !isWeekend(iso) : pupil.travelDays.includes(dayName(iso))
-  return onTheirDays && !pupil.absences.includes(iso)
+export function withAbsence(scenario: Scenario, pupilId: string, iso: string, away: boolean): Scenario {
+  return {
+    ...scenario,
+    pupils: scenario.pupils.map((pupil) => {
+      if (pupil.id !== pupilId) return pupil
+
+      const others = pupil.absences.filter((date) => date !== iso)
+      return { ...pupil, absences: away ? [...others, iso].sort() : others }
+    }),
+  }
 }
