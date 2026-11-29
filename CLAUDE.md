@@ -26,6 +26,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - `src/HomeToSchool.Optimisation` is the only project allowed to reference OR-Tools. It implements `IRoutingSolver` and nothing else.
 - `src/HomeToSchool.Api` is a thin minimal-API layer. Keep logic out of it.
 - The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
+- `src/HomeToSchool.Core/Compliance` holds fleet compliance: `ComplianceEvaluator` and the report types. A vehicle's checks live on `Vehicle.Compliance`. When `PlanningOptions.ServiceDate` is set, a vehicle lapsed on that date is kept out of planning (builder) and that is checked independently (validator), like every other rule.
 
 ## Rules for changes
 

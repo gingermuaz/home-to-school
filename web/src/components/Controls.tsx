@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { ScenarioSettings } from '../App'
+import type { ScenarioSettings } from './PlannerView'
 
 interface Props {
   settings: ScenarioSettings

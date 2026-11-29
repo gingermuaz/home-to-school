@@ -43,6 +43,12 @@ public sealed record Vehicle(
     public bool CanCarry(Pupil pupil) =>
         (pupil.UsesWheelchair ? WheelchairSpaces >= 1 : Seats >= 1)
         && (!pupil.NeedsPassengerAssistant || HasPassengerAssistant);
+
+    /// <summary>
+    /// The vehicle's and crew's certificates and checks (MOT, insurance, DBS and so on).
+    /// Empty means compliance is not being tracked for this vehicle, which never blocks its use.
+    /// </summary>
+    public IReadOnlyList<ComplianceCheck> Compliance { get; init; } = [];
 }
 
 /// <summary>Everything needed to plan one morning's transport.</summary>

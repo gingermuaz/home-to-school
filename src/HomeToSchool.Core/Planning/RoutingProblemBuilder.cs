@@ -1,3 +1,4 @@
+using HomeToSchool.Core.Compliance;
 using HomeToSchool.Core.Domain;
 using HomeToSchool.Core.Travel;
 
@@ -38,6 +39,20 @@ public static class RoutingProblemBuilder
         var exclusive = new long[nodeCount];
         var requests = new RideRequest[pupilCount];
 
+        // When a service date is given, a vehicle whose recorded compliance has lapsed
+        // on that date is kept out of planning. PlanValidator checks this independently.
+        bool IsUsableOnServiceDate(Vehicle vehicle) =>
+            options.ServiceDate is not DateOnly date || ComplianceEvaluator.IsUsableOn(vehicle, date);
+
+        if (options.ServiceDate is DateOnly serviceDate)
+        {
+            var blocked = scenario.Fleet.Count(v => !ComplianceEvaluator.IsUsableOn(v, serviceDate));
+            if (blocked > 0)
+            {
+                warnings?.Add($"{blocked} vehicle(s) are out of compliance on {serviceDate:d MMMM yyyy} and were left out of planning.");
+            }
+        }
+
         nodeLocation[RoutingProblem.DepotNode] = ScenarioLocations.Depot;
         earliest[RoutingProblem.DepotNode] = dayStart;
         latest[RoutingProblem.DepotNode] = horizon;
@@ -76,7 +91,9 @@ public static class RoutingProblemBuilder
                     $"{pupil.MaxRideMinutes}-minute limit, so the limit was relaxed for this pupil.");
             }
 
-            var allowed = Enumerable.Range(0, scenario.Fleet.Count).Where(v => scenario.Fleet[v].CanCarry(pupil)).ToArray();
+            var allowed = Enumerable.Range(0, scenario.Fleet.Count)
+                .Where(v => scenario.Fleet[v].CanCarry(pupil) && IsUsableOnServiceDate(scenario.Fleet[v]))
+                .ToArray();
             requests[i] = new RideRequest(
                 pickup,
                 delivery,

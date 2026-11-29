@@ -51,6 +51,15 @@ Each entry below is a choice made while building version 0.1, with the short rea
 15. **.NET 11 as the target.**
     It is the current release. .NET 10 (long-term support) would be the more conservative choice for a system that needs the longest support window.
 
+16. **Compliance is a property of the vehicle, and a missing check does not block it.**
+    Each vehicle carries its own checks, defaulting to none (so nothing already built changed). A vehicle is blocked only when a check it *does* hold has lapsed; a check that is absent from the records is surfaced but never used to keep a vehicle off the road, because a gap in paperwork is not evidence of a fault. Which checks a vehicle is expected to hold is derived from the vehicle itself (a lift inspection only for a vehicle with a lift, a passenger-assistant DBS only for a crewed one).
+
+17. **Compliance-aware planning is a planning rule, so it lives in two places.**
+    When a service date is given, the problem builder keeps a lapsed vehicle out of planning and `PlanValidator` independently rejects any plan that uses one, with tests on both sides — the same pattern as every other rule. The service date is optional (`PlanningOptions.ServiceDate`); left unset, compliance is ignored and planning behaves exactly as before.
+
+18. **The compliance feature list was built from public descriptions, with synthetic data.**
+    The capabilities (compliance tracking and so on) are generic to transport-management software and were built from published feature descriptions, not by copying any operator's live system. No real fleet, licence or DBS data is used anywhere.
+
 ## Template
 
 ```markdown

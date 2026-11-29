@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using HomeToSchool.Api;
+using HomeToSchool.Core.Compliance;
 using HomeToSchool.Core.Domain;
 using HomeToSchool.Core.Planning;
 using HomeToSchool.Core.Synthetic;
@@ -78,6 +79,25 @@ api.MapGet("/scenarios/sample", (int? pupils, int? seed) =>
     }
 
     return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42));
+});
+
+api.MapGet("/compliance/sample", (int? vehicles, int? seed, DateOnly? asOf, int? warnWithinDays) =>
+{
+    var count = vehicles ?? 12;
+    if (count is < 1 or > 100)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["vehicles"] = ["Must be between 1 and 100."] });
+    }
+
+    var window = warnWithinDays ?? ComplianceEvaluator.DefaultWarnWithinDays;
+    if (window is < 1 or > 365)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["warnWithinDays"] = ["Must be between 1 and 365."] });
+    }
+
+    var date = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var fleet = SyntheticComplianceGenerator.Fleet(count, seed ?? 42);
+    return Results.Ok(ComplianceEvaluator.ForFleet(fleet, date, window));
 });
 
 api.MapPost("/plans", async (PlanRequest request, RoutePlanner planner, ILogger<Program> logger, CancellationToken cancellationToken) =>
