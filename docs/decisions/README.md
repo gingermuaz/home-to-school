@@ -84,7 +84,7 @@ Each entry below is a choice made while building version 0.1, with the short rea
 26. **Travel days are a pattern on the pupil; absences are dates. No reasons are held.**
     A pupil's travel days are days of the week, empty meaning Monday to Friday, and absences are a list of dates. That is enough to plan a day, and it keeps to the rule that only facts that affect routing are stored: why a pupil is away is nobody's business here.
 
-27. **A plan is for one day, so changing the date clears it.**
+27. **A plan is for one day, so changing the date clears it.** *Superseded by 30: each day now keeps its own plan.*
     The web app could have kept the old plan on screen with a "this is for another day" label. Clearing it is simpler and cannot mislead. The week at a glance is counted in the browser from the scenario, mirroring `Pupil.TravelsOn`, so looking across the week costs no planning. The plan itself is always decided by the API.
 
 28. **Marking a pupil away changes the scenario in the browser.**
@@ -92,6 +92,9 @@ Each entry below is a choice made while building version 0.1, with the short rea
 
 29. **The web app's date logic has unit tests of its own.**
     The week at a glance and the day section are worked out in the browser, and dates are an easy place to be a day out. `dates.ts` treats a date as a calendar day and never as a moment, and Vitest checks it, including across a clock change. It is the only web code with unit tests, because it is the only web code with logic the API does not decide.
+
+30. **A week is planned as five requests from the browser, and each day keeps its own plan.**
+    Planning a week asks the API for one day at a time and keeps the results by date. Each day shows as soon as it is ready, a slow week never ties up one long request, and the API stays as it was: one plan for one day. Looking at another day shows that day's plan if it has one, and marking a pupil away drops only the plan for that date. The cost is that the days know nothing of each other, so a pupil is not kept on the same vehicle through the week.
 
 ## Template
 

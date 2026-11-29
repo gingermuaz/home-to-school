@@ -1,19 +1,23 @@
 import type { CSSProperties } from 'react'
 import type { Scenario } from '../api'
 import { formatLongDay, formatShortDay, schoolWeek, travelsOn } from '../dates'
-import { plural } from '../format'
-import type { ScenarioSettings } from '../usePlanner'
+import { formatPounds, plural } from '../format'
+import type { DayPlan, ScenarioSettings, WeekProgress } from '../usePlanner'
+import { weekTotals } from '../week'
 
 interface Props {
   settings: ScenarioSettings
   onChange: (settings: ScenarioSettings) => void
   onDateChange: (date: string) => void
   scenario: Scenario | null
+  plans: Partial<Record<string, DayPlan>>
   runName: string
   onRunNameChange: (name: string) => void
   onNewScenario: () => void
   onPlan: () => void
+  onPlanWeek: () => void
   planning: boolean
+  weekProgress: WeekProgress | null
   ready: boolean
 }
 
@@ -24,24 +28,27 @@ export default function Controls({
   onChange,
   onDateChange,
   scenario,
+  plans,
   runName,
   onRunNameChange,
   onNewScenario,
   onPlan,
+  onPlanWeek,
   planning,
+  weekProgress,
   ready,
 }: Props) {
   const saving = runName.trim() !== ''
   const pupilsValid = Number.isInteger(settings.pupils) && settings.pupils >= 1 && settings.pupils <= 250
 
-  // The week the chosen date falls in, with how many pupils are due to travel on each day.
-  const week =
-    settings.date && scenario
-      ? schoolWeek(settings.date).map((day) => ({
-          day,
-          travelling: scenario.pupils.filter((pupil) => travelsOn(pupil, day)).length,
-        }))
-      : []
+  // The week the chosen date falls in: who is due to travel each day, and the plan for it if there is one.
+  const days = settings.date && scenario ? schoolWeek(settings.date) : []
+  const week = days.map((day) => ({
+    day,
+    travelling: scenario ? scenario.pupils.filter((pupil) => travelsOn(pupil, day)).length : 0,
+    summary: plans[day]?.result.summary ?? null,
+  }))
+  const totals = weekTotals(days, plans)
 
   return (
     <section className="section" aria-labelledby="scenario-heading">
@@ -93,25 +100,45 @@ export default function Controls({
           <input type="date" value={settings.date} onChange={(event) => onDateChange(event.target.value)} />
         </label>
       </div>
+
       {week.length > 0 && (
-        <div className="week" role="group" aria-label="Pupils due to travel on each day of that week">
-          {week.map(({ day, travelling }) => (
+        <div className="week" role="group" aria-label="The week at a glance">
+          <div className="week-labels" aria-hidden="true">
+            <span />
+            <span>Pupils</span>
+            <span>Vehicles</span>
+            <span>Cost</span>
+          </div>
+          {week.map(({ day, travelling, summary }) => (
             <button
               key={day}
               type="button"
               aria-pressed={day === settings.date}
-              aria-label={`${formatLongDay(day)}: ${plural(travelling, 'pupil')} due to travel`}
+              aria-label={`${formatLongDay(day)}: ${plural(travelling, 'pupil')} due to travel, ${
+                summary
+                  ? `planned on ${plural(summary.vehiclesUsed, 'vehicle')} for ${formatPounds(summary.dailyCost)}`
+                  : 'not planned yet'
+              }`}
               onClick={() => onDateChange(day)}
             >
-              <span>{formatShortDay(day)}</span>
+              <span className="day">{formatShortDay(day)}</span>
               <strong>{travelling}</strong>
+              <span className="figure">{summary ? summary.vehiclesUsed : '–'}</span>
+              <span className="figure">{summary ? formatPounds(summary.dailyCost) : '–'}</span>
             </button>
           ))}
         </div>
       )}
+      {totals.plannedDays > 0 && (
+        <p className="week-total">
+          {totals.plannedDays} of {days.length} days planned, costing {formatPounds(totals.cost)} between them. The
+          busiest needs {plural(totals.peakVehicles, 'vehicle')}.
+          {totals.notFitted > 0 && ` ${plural(totals.notFitted, 'pupil')} could not be fitted in.`}
+        </p>
+      )}
       <p className="field-help">
         {settings.date
-          ? 'Pupils due to travel on each day of that week. A plan is for one day, so choosing another clears it.'
+          ? 'Pupils due to travel on each day of that week, with the vehicles and cost of each day once it is planned.'
           : 'With no date, every pupil is planned, whatever their travel days.'}
       </p>
 
@@ -139,16 +166,32 @@ export default function Controls({
           New scenario
         </button>
         <button type="button" className="button primary" onClick={onPlan} disabled={planning || !ready}>
-          {planning ? 'Planning routes' : saving ? 'Plan and save' : 'Plan routes'}
+          {planning && !weekProgress ? 'Planning routes' : saving ? 'Plan and save' : 'Plan routes'}
         </button>
       </div>
+      {days.length > 0 && (
+        <div className="actions">
+          <button type="button" className="button" onClick={onPlanWeek} disabled={planning || !ready}>
+            {weekProgress ? 'Planning the week' : saving ? 'Plan and save the whole week' : 'Plan the whole week'}
+          </button>
+        </div>
+      )}
 
       {planning && (
         <div className="progress" role="status">
           <div className="progress-track">
-            <div className="progress-bar" style={{ '--duration': `${settings.searchSeconds}s` } as CSSProperties} />
+            {/* Keyed by the day, so the bar starts again for each day of a week. */}
+            <div
+              key={weekProgress?.day ?? 'one-day'}
+              className="progress-bar"
+              style={{ '--duration': `${settings.searchSeconds}s` } as CSSProperties}
+            />
           </div>
-          <span>Searching for about {settings.searchSeconds} seconds</span>
+          <span>
+            {weekProgress
+              ? `${formatLongDay(weekProgress.day)}, day ${weekProgress.index} of ${weekProgress.total}`
+              : `Searching for about ${settings.searchSeconds} seconds`}
+          </span>
         </div>
       )}
     </section>

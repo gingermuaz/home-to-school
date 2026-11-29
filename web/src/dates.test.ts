@@ -3,6 +3,7 @@ import type { Pupil, Scenario } from './api'
 import {
   addDays,
   dayName,
+  formatDayMonth,
   formatLongDay,
   formatShortDay,
   fromIsoDate,
@@ -82,6 +83,7 @@ describe('calendar dates', () => {
 
   it('writes a day out for a reader', () => {
     expect(formatShortDay(monday)).toBe('Mon 30')
+    expect(formatDayMonth(monday)).toBe('Mon 30 Nov')
     expect(formatLongDay(monday)).toBe('Monday 30 November 2026')
   })
 })

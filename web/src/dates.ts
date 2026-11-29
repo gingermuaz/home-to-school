@@ -47,6 +47,11 @@ const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeri
 /** "Mon 30" */
 export const formatShortDay = (iso: string) => shortDay.format(fromIsoDate(iso)).replace(',', '')
 
+const dayMonth = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** "Mon 30 Nov" */
+export const formatDayMonth = (iso: string) => dayMonth.format(fromIsoDate(iso)).replace(',', '')
+
 /** "Monday 30 November 2026" */
 export const formatLongDay = (iso: string) => longDay.format(fromIsoDate(iso)).replace(',', '')
 

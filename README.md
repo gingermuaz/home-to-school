@@ -35,7 +35,9 @@ It then compares the result with a baseline in which every pupil has a vehicle t
 
 A school run is a standing booking with daily changes: one pupil travels three days a week, another is away on Thursday. Give the planner a date and it plans exactly the pupils due to travel that day. The others are listed with the reason, and are never counted as pupils the plan failed to carry. The web app shows the week at a glance, with how many pupils are due to travel on each day.
 
-In the web app a pupil can be marked away for the day, or an absence cancelled, and the day planned again without them. The change is made to the scenario in the browser, so it lasts until a new scenario is loaded and is kept only as part of a saved run.
+The whole week can be planned in one go. The days are planned one after another and each keeps its own plan, so the week reads like a timetable: pupils, vehicles and cost for each day, with the week's cost and its busiest day underneath. Looking at another day never loses a plan.
+
+In the web app a pupil can be marked away for the day, or an absence cancelled, and that day planned again without them, leaving the other days as they were. The change is made to the scenario in the browser, so it lasts until a new scenario is loaded and is kept only as part of a saved run.
 
 Without a date, every pupil is planned, whatever their travel days. A weekend date gives an empty plan, because nobody travels.
 
@@ -157,7 +159,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
 - **Requests are synchronous.** A plan is computed while the request waits.
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
-- **A plan is for one day.** There is no way yet to plan a whole week in one go or to compare its days.
+- **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
 - **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
 - **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
 - **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
@@ -167,7 +169,8 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Import a council's current routes and compare against those instead of the worst-case baseline.
 - Sign-in, so saved runs belong to someone.
 - Compare two saved runs side by side.
-- Plan a whole week in one go, with term dates and closure days.
+- Term dates and closure days.
+- Keep a pupil on the same vehicle and crew through the week where the rules allow.
 - Show what changed between two plans for the same day, for example after a pupil is marked away.
 - Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.

@@ -112,7 +112,7 @@ export default function DayNote({ date, scenario, result, onSetAway }: Props) {
 
       <p className="field-help">
         Pupils not travelling are left out of the plan.
-        {result && ' Changing who is away clears this plan, so plan again to see the difference.'}
+        {result && ' Changing who is away drops this day\u2019s plan, so plan it again to see the difference.'}
       </p>
       {/* Said until the day is planned again; after that the plan itself shows the change. */}
       <p className="notice-line" role="status">

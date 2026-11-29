@@ -28,11 +28,14 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
           onChange={planner.setSettings}
           onDateChange={planner.setDate}
           scenario={scenario}
+          plans={planner.plans}
           runName={planner.runName}
           onRunNameChange={planner.setRunName}
           onNewScenario={() => void planner.loadScenario()}
           onPlan={() => void planner.planRoutes()}
+          onPlanWeek={() => void planner.planWeek()}
           planning={planning}
+          weekProgress={planner.weekProgress}
           ready={scenario !== null}
         />
 

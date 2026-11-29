@@ -42,7 +42,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - British English in user-facing text and docs ("optimise", "kilometre").
 - With `PlanningOptions.ServiceDate` set, only pupils due to travel that day (`Pupil.TravelsOn`) are planned. This is a planning rule like any other: builder and validator, with both kinds of test (`TravelDayTests`).
 - A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
-- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there.
+- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.
 - In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
 
 ## Things that are easy to get wrong
