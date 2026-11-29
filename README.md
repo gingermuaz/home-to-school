@@ -45,7 +45,7 @@ Without a date, every pupil is planned, whatever their travel days. A weekend da
 
 A SEND operator has to keep every vehicle and its crew legal: MOT, insurance, tax and lift inspections on the vehicle, licence and DBS on the driver and any passenger assistant. The **Fleet compliance** view evaluates a fleet on a chosen date and shows what is in date, what is close to lapsing and what has lapsed, with the vehicles that need chasing listed first.
 
-This is wired into planning. When a plan is asked for with a service date, a vehicle whose recorded compliance has lapsed on that date is kept out of planning, and (as with every rule here) `PlanValidator` checks independently that no plan uses one. A check that is simply missing from the records is shown but does not block a vehicle, because a gap in paperwork is not proof of a fault.
+This is wired into planning. The sample scenario's fleet has made-up records as of the week it is for, a few of them lapsed, so planning a day leaves a few vehicles out and says how many. When a plan is asked for with a service date, a vehicle whose recorded compliance has lapsed on that date is kept out of planning, and (as with every rule here) `PlanValidator` checks independently that no plan uses one. A check that is simply missing from the records is shown but does not block a vehicle, because a gap in paperwork is not proof of a fault.
 
 ## How it works
 
@@ -135,7 +135,7 @@ cd web && npm test                            # the web app's date and attendanc
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday. |
+| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. |
 | GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
 | POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. Set `options.serviceDate` to plan for one day: the result then also lists who was not travelling. |
 | POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |

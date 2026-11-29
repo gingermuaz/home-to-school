@@ -323,7 +323,7 @@ public class TravelDayTests
     }
 
     [Fact]
-    public void Asking_for_absences_changes_nothing_else_about_a_made_up_scenario()
+    public void Asking_for_a_week_leaves_the_homes_schools_and_vehicles_of_a_made_up_scenario_as_they_were()
     {
         var plain = SyntheticScenarioGenerator.Generate(pupilCount: 40, seed: 9);
         var withAbsences = SyntheticScenarioGenerator.Generate(pupilCount: 40, seed: 9, weekOf: Monday);

@@ -98,7 +98,7 @@ api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf) =>
         });
     }
 
-    // With a week, a few pupils are given made-up absences in the fortnight from that Monday.
+    // With a week, a few pupils are away on odd days and the fleet has compliance records, a few of them lapsed.
     return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42, weekOf));
 });
 
