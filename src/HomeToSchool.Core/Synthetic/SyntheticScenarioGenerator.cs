@@ -42,7 +42,7 @@ public static class SyntheticScenarioGenerator
     /// Monday, a few of them lapsed. Without it, there are no absences and no records.
     /// </param>
     /// <param name="area">
-    /// A West Midlands borough, or <see cref="RealSchools.WholeRegion"/>, to plan around its real
+    /// A West Midlands authority, or <see cref="RealSchools.WholeRegion"/>, to plan around its real
     /// special schools (see <see cref="RealSchools"/>). Without it, the schools are made up too.
     /// </param>
     public static Scenario Generate(int pupilCount = 60, int seed = 42, DateOnly? weekOf = null, string? area = null)

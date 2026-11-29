@@ -2,7 +2,7 @@
 
 A route planner for home-to-school transport for pupils with special educational needs and disabilities (SEND). It works out which pupils can share a vehicle, in what order, and what that costs compared with every pupil travelling alone.
 
-> **Everyone and everything that travels is made up.** Pupils, their homes, drivers, the fleet and prices are invented: homes are random points on a map and prices are illustrative. The only real data is a list of special schools in the West Midlands, taken from the Department for Education's public register (see [Real schools](#real-schools)). No real pupil, address or contract is used anywhere, and none should ever be committed.
+> **Everyone and everything that travels is made up.** Pupils, their homes, drivers, the fleet and prices are invented: homes are random points on a map and prices are illustrative. The only real data is a list of special schools in and around the West Midlands, taken from the Department for Education's public register (see [Real schools](#real-schools)). No real pupil, address or contract is used anywhere, and none should ever be committed.
 
 ## The problem
 
@@ -52,7 +52,7 @@ Driver names in the sample data are made up — they are staff, not children.
 
 ### Real schools
 
-The sample scenario can be built around the real special schools of the seven West Midlands boroughs: Birmingham, Coventry, Dudley, Sandwell, Solihull, Walsall and Wolverhampton. The web app starts with Birmingham's, and any borough, or all seven together, can be chosen instead of made-up schools.
+The sample scenario can be built around real special schools in ten authorities: the seven West Midlands boroughs (Birmingham, Coventry, Dudley, Sandwell, Solihull, Walsall and Wolverhampton) and the three shire counties around them (Staffordshire, Warwickshire and Worcestershire). The web app starts with Birmingham's. Any one authority, or all ten together, can be chosen instead, or the schools can be made up.
 
 A scenario takes a cluster of nearby schools, as one operator's contract would, and puts made-up pupils at them, each with a made-up home a few kilometres away. A pupil's journey-time limit follows the age range their school takes. The schools' names, positions and age ranges are real. Their bell times are not in the register, so they are made up, like everything else.
 
@@ -184,7 +184,7 @@ cd web && npm test                            # the web app's date and attendanc
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30&area=Birmingham` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. `area` is optional too: with it, the schools are real special schools in that borough (or `West Midlands` for all seven), and everything else is still made up. |
+| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30&area=Birmingham` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. `area` is optional too: with it, the schools are real special schools in that authority (or `West Midlands` for all ten), and everything else is still made up. |
 | GET | `/api/areas` | The areas with real schools, and the attribution their source asks for. |
 | GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
 | POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. Set `options.serviceDate` to plan for one day: the result then also lists who was not travelling. |

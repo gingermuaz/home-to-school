@@ -63,7 +63,7 @@ export default function Controls({
           <select value={settings.area} onChange={(event) => onChange({ ...settings, area: event.target.value })}>
             {areas.map((area) => (
               <option key={area} value={area}>
-                {area === 'West Midlands' ? 'All seven West Midlands boroughs' : area}
+                {area === 'West Midlands' ? `All ${areas.length - 1} West Midlands authorities` : area}
               </option>
             ))}
             <option value="">Made-up schools</option>

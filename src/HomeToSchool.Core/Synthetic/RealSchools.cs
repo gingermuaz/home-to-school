@@ -10,14 +10,15 @@ namespace HomeToSchool.Core.Synthetic;
 public sealed record RealSchool(string Urn, string Name, string Authority, string Town, string Postcode, GeoPoint Location, int LowAge, int HighAge);
 
 /// <summary>
-/// The real special schools of the seven West Midlands boroughs, built from the Department
+/// The real special schools of the seven West Midlands boroughs and the three shire counties
+/// around them (Staffordshire, Warwickshire, Worcestershire), built from the Department
 /// for Education's public register by scripts/schools and embedded in this assembly. Only
 /// facts about the schools are held. Everything about the pupils, homes, drivers and prices
 /// put around them is made up.
 /// </summary>
 public static class RealSchools
 {
-    /// <summary>The area that takes in every borough at once.</summary>
+    /// <summary>The area that takes in every authority at once.</summary>
     public const string WholeRegion = "West Midlands";
 
     /// <summary>Where the schools come from, for anything that shows them.</summary>

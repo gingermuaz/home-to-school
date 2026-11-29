@@ -23,8 +23,12 @@ from pathlib import Path
 
 from pyproj import Transformer
 
-# The seven West Midlands metropolitan boroughs, as GIAS names them.
-AUTHORITIES = ["Birmingham", "Coventry", "Dudley", "Sandwell", "Solihull", "Walsall", "Wolverhampton"]
+# The seven West Midlands metropolitan boroughs and the three shire counties around them,
+# as GIAS names them.
+AUTHORITIES = [
+    "Birmingham", "Coventry", "Dudley", "Sandwell", "Solihull", "Walsall", "Wolverhampton",
+    "Staffordshire", "Warwickshire", "Worcestershire",
+]
 
 # State-funded and non-maintained special schools: the places SEND home-to-school transport goes.
 SPECIAL_TYPES = {
@@ -38,10 +42,11 @@ SPECIAL_TYPES = {
 
 OUTPUT = Path(__file__).resolve().parents[2] / "src/HomeToSchool.Core/Synthetic/Data/west-midlands-special-schools.tsv"
 
-# Every establishment in the West Midlands lies well inside this box. A point outside it
-# means a bad conversion or a bad record, and the script stops rather than write it.
-LATITUDE_RANGE = (52.2, 52.8)
-LONGITUDE_RANGE = (-2.4, -1.3)
+# Every establishment in these authorities lies inside this box, from north Staffordshire
+# to south Worcestershire and Warwickshire. A point outside it means a bad conversion or a
+# bad record, and the script stops rather than write it.
+LATITUDE_RANGE = (51.9, 53.3)
+LONGITUDE_RANGE = (-2.8, -1.0)
 
 REQUIRED = [
     "URN", "EstablishmentName", "LA (name)", "TypeOfEstablishment (name)", "EstablishmentStatus (name)",

@@ -53,6 +53,29 @@ Urn	Name	Authority	Town	Postcode	Latitude	Longitude	LowAge	HighAge	Type
 104133	Merstone School	Solihull	Birmingham	B36 0UE	52.497843	-1.747070	2	19	Community special school
 104131	Reynalds Cross School	Solihull	Solihull	B92 7ER	52.428153	-1.815150	3	19	Community special school
 149753	The Heights Academy	Solihull	Solihull	B36 0DD	52.507667	-1.754543	7	16	Free schools special
+141448	Blackfriars Academy	Staffordshire	Newcastle-under-Lyme	ST5 2TF	53.008223	-2.231808	11	19	Academy special converter
+132731	Chasetown Community School	Staffordshire	Burntwood	WS7 3QL	52.670521	-1.937906	7	13	Community special school
+144208	Cherry Trees School	Staffordshire	Wolverhampton	WV5 0AX	52.530858	-2.198843	3	11	Academy special converter
+142169	Cicely Haughton School	Staffordshire	Stoke-on-Trent	ST9 0BX	53.052827	-2.068212	4	11	Academy special converter
+141449	Coppice Academy	Staffordshire	Newcastle	ST5 2EY	53.002355	-2.226249	11	16	Academy special converter
+149002	Greenhall	Staffordshire	Stafford	ST16 1PS	52.826274	-2.137043	2	5	Academy special converter
+124508	Hednesford Valley High School	Staffordshire	Hednesford	WS12 4JS	52.710118	-2.012864	11	19	Community special school
+124496	Horton Lodge Community Special School	Staffordshire	Leek	ST13 8RB	53.124381	-2.080190	2	11	Community special school
+142170	Loxley Hall School	Staffordshire	Uttoxeter	ST14 8RS	52.886512	-1.910344	11	16	Academy special converter
+124518	Marshlands School	Staffordshire	Stafford	ST16 1PS	52.826274	-2.137132	5	11	Community special school
+143897	Merryfields School	Staffordshire	Newcastle	ST5 9NY	53.025160	-2.226279	2	11	Academy special converter
+146901	Queen's Croft High School	Staffordshire	Lichfield	WS13 6PJ	52.677168	-1.830431	11	19	Academy special converter
+145276	Rocklands School	Staffordshire	Lichfield	WS13 7PH	52.695965	-1.823981	2	11	Academy special converter
+142094	Saxon Hill Academy	Staffordshire	Lichfield	WS14 9DE	52.676792	-1.819813	2	19	Academy special converter
+150426	Sherbrook Primary School	Staffordshire	Cannock	WS11 5SA	52.694149	-2.030407	2	11	Academy special converter
+143354	Springfield School	Staffordshire	Leek	ST13 6LQ	53.105647	-2.012028	3	11	Academy special converter
+146070	The Fountains High School	Staffordshire	Burton-on-Trent	DE13 0HB	52.832121	-1.640878	11	18	Academy special converter
+146071	The Fountains Primary School	Staffordshire	Burton-on-Trent	DE13 0HB	52.832121	-1.640878	2	11	Academy special converter
+143346	The Meadows School	Staffordshire	Leek	ST13 6EU	53.107212	-2.009863	11	19	Academy special converter
+146727	Two Rivers High School	Staffordshire	Tamworth	B77 2HJ	52.616156	-1.662985	11	19	Academy special converter
+146201	Two Rivers Primary School	Staffordshire	Tamworth	B77 4EN	52.628402	-1.654071	2	11	Academy special converter
+140997	Walton Hall Academy	Staffordshire	Stafford	ST21 6JR	52.851805	-2.224529	11	19	Academy special sponsor led
+144209	Wightwick Hall School	Staffordshire	Wolverhampton	WV6 8DA	52.584270	-2.201831	11	19	Academy special converter
 104269	Castle School	Walsall	Walsall	WS3 2ED	52.607259	-2.002098	7	18	Community special school
 151657	Elmwood School	Walsall	Walsall	WS4 1EG	52.604960	-1.961432	11	16	Academy special converter
 104271	Jane Lane School	Walsall	Walsall	WS2 0JH	52.590851	-2.016253	7	16	Community special school
@@ -60,6 +83,17 @@ Urn	Name	Authority	Town	Postcode	Latitude	Longitude	LowAge	HighAge	Type
 151525	Oakwood School	Walsall	Walsall	WS9 9JS	52.627676	-1.922484	3	16	Academy special converter
 104274	Old Hall School	Walsall	Walsall	WS2 7LU	52.599642	-2.024480	3	11	Community special school
 143382	Phoenix Academy	Walsall	Walsall	WS3 2ED	52.608373	-2.001581	5	11	Academy special converter
+145200	Brooke School	Warwickshire	Rugby	CV22 6DY	52.361092	-1.274622	4	19	Academy special converter
+140654	Discovery Academy	Warwickshire	Nuneaton	CV11 5SS	52.525193	-1.484495	9	19	Academy special sponsor led
+151667	Evergreen School	Warwickshire	Warwick	CV34 5DF	52.293985	-1.590303	4	19	Academy special converter
+125794	Exhall Grange Specialist School	Warwickshire	Coventry	CV7 9HP	52.456108	-1.506361	4	19	Community special school
+139468	Oak Wood Primary School	Warwickshire	Nuneaton	CV11 4QH	52.510084	-1.461053	2	11	Academy special converter
+139469	Oak Wood Secondary School	Warwickshire	Nuneaton	CV11 4QH	52.510084	-1.461053	11	19	Academy special converter
+144764	Quest Academy	Warwickshire	Rugby	CV22 5PE	52.357574	-1.262493	7	19	Free schools special
+148554	The Warwickshire Academy	Warwickshire	Coventry	CV7 9RA	52.456769	-1.505397	9	19	Free schools special
+144633	Venture Academy	Warwickshire	Henley-in-Arden	B95 6AD	52.285742	-1.779944	9	16	Academy special sponsor led
+145486	Welcombe Hills School	Warwickshire	Stratford-upon-Avon	CV37 6TQ	52.203186	-1.706501	2	19	Academy special converter
+145224	Woodlands	Warwickshire	Birmingham	B46 3JE	52.486881	-1.703086	2	19	Academy special converter
 143506	Broadmeadow Special School	Wolverhampton	Wolverhampton	WV1 4AL	52.590388	-2.135729	3	11	Academy special converter
 104415	Green Park School	Wolverhampton	Bilston	WV14 6EH	52.575600	-2.088213	3	19	Community special school
 104412	Penn Fields School	Wolverhampton	Wolverhampton	WV4 4NT	52.565952	-2.177419	5	19	Community special school
@@ -68,3 +102,13 @@ Urn	Name	Authority	Town	Postcode	Latitude	Longitude	LowAge	HighAge	Type
 149227	Tettenhall Wood School	Wolverhampton	Wolverhampton	WV6 8XF	52.598128	-2.182347	4	19	Academy special converter
 142383	Westcroft School	Wolverhampton	Wolverhampton	WV10 8NZ	52.620841	-2.093607	5	19	Academy special converter
 142123	Wolverhampton Vocational Training Centre	Wolverhampton	Wolverhampton	WV4 6JP	52.562990	-2.095209	16	19	Free schools special
+151583	Chadsgrove School	Worcestershire	Bromsgrove	B61 0JL	52.360926	-2.062335	2	19	Academy special converter
+131534	Fort Royal	Worcestershire	Worcester	WR5 1DR	52.187980	-2.210093	4	11	Community special school
+140404	Kingfisher School	Worcestershire	Redditch	B98 0HF	52.292107	-1.899009	7	18	Academy special sponsor led
+117064	New College Worcester (NMSS)	Worcestershire	Worcester	WR5 2JX	52.179609	-2.189988	11	19	Non-maintained special school
+149091	Pitcheroak School	Worcestershire	Redditch	B97 6PQ	52.307436	-1.961220	4	19	Academy special converter
+140261	Regency Academy	Worcestershire	Worcester	WR4 9JL	52.208525	-2.193521	4	19	Academy special converter
+117049	Rigby Hall Day Special School	Worcestershire	Bromsgrove	B60 2EP	52.326215	-2.043387	4	19	Community special school
+140397	Riversides School	Worcestershire	Worcester	WR1 3HZ	52.203418	-2.228793	7	16	Academy special sponsor led
+148347	Vale of Evesham School	Worcestershire	Evesham	WR11 1BN	52.083557	-1.938502	2	19	Academy special converter
+135791	Wyre Forest School	Worcestershire	Kidderminster	DY11 6FA	52.390353	-2.267009	4	19	Community special school
