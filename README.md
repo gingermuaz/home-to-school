@@ -2,7 +2,7 @@
 
 A route planner for home-to-school transport for pupils with special educational needs and disabilities (SEND). It works out which pupils can share a vehicle, in what order, and what that costs compared with every pupil travelling alone.
 
-> **All data in this repository is made up.** Homes are random points on a map, schools are invented and prices are illustrative. No real pupil, address or contract is used anywhere, and none should ever be committed.
+> **Everyone and everything that travels is made up.** Pupils, their homes, drivers, the fleet and prices are invented: homes are random points on a map and prices are illustrative. The only real data is a list of special schools in the West Midlands, taken from the Department for Education's public register (see [Real schools](#real-schools)). No real pupil, address or contract is used anywhere, and none should ever be committed.
 
 ## The problem
 
@@ -49,6 +49,14 @@ Each vehicle has a **call sign**, and a **driver** is assigned to it on the same
 This becomes a planning rule: a vehicle can only be used if a driver is on its call sign, and, on the day being planned, that driver's own records (their council badge and school badge) are in date. A vehicle with no driver, or whose driver's badge has lapsed, is left out of planning and the plan says how many were. Like every planning rule it is enforced by the builder and checked independently by the validator. Drivers are optional: a scenario with none is planned as before.
 
 Driver names in the sample data are made up — they are staff, not children.
+
+### Real schools
+
+The sample scenario can be built around the real special schools of the seven West Midlands boroughs: Birmingham, Coventry, Dudley, Sandwell, Solihull, Walsall and Wolverhampton. The web app starts with Birmingham's, and any borough, or all seven together, can be chosen instead of made-up schools.
+
+A scenario takes a cluster of nearby schools, as one operator's contract would, and puts made-up pupils at them, each with a made-up home a few kilometres away. A pupil's journey-time limit follows the age range their school takes. The schools' names, positions and age ranges are real. Their bell times are not in the register, so they are made up, like everything else.
+
+The list comes from [Get Information about Schools](https://get-information-schools.service.gov.uk), filtered to open state-funded and non-maintained special schools (independent special schools are left out). It is built by `scripts/schools/build_schools.py`, which keeps only facts about each school and reads nothing about any person, and checked in as `src/HomeToSchool.Core/Synthetic/Data/west-midlands-special-schools.tsv`. To refresh it, download the "all establishment data" file from the register's Downloads page and run the script on it.
 
 ### The driver's run sheet
 
@@ -114,7 +122,7 @@ flowchart LR
 | `src/HomeToSchool.Api` | ASP.NET Core API. Also serves the built web app. |
 | `tests/HomeToSchool.Tests` | xUnit tests, including ones that run the real optimiser. |
 | `web` | React web app: map, comparison and route timetables. |
-| `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build, optional OSRM server and optional database. |
+| `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build, optional OSRM server and optional database, and the script that builds the real schools list. |
 | `.github` | CI pipeline and Dependabot configuration. |
 
 ## Running it
@@ -176,7 +184,8 @@ cd web && npm test                            # the web app's date and attendanc
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. |
+| GET | `/api/scenarios/sample?pupils=60&seed=42&weekOf=2026-11-30&area=Birmingham` | A made-up scenario. The same seed always gives the same one. `weekOf` is optional: with it, a few pupils are given absences in the fortnight from that week's Monday, and the fleet has compliance records as of that Monday. `area` is optional too: with it, the schools are real special schools in that borough (or `West Midlands` for all seven), and everything else is still made up. |
+| GET | `/api/areas` | The areas with real schools, and the attribution their source asks for. |
 | GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
 | POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. Set `options.serviceDate` to plan for one day: the result then also lists who was not travelling. |
 | POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |
@@ -209,6 +218,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Not optimal, just good.** The optimiser is a heuristic search with a time limit. A longer search usually finds a cheaper plan.
 - **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
 - **Requests are synchronous.** A plan is computed while the request waits.
+- **Real schools, made-up everything else.** Schools in a cluster are real and so are their positions, but bell times, homes and the pupils at each school are invented, so the numbers say nothing about any real school's transport.
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
 - **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
 - **One driver to a vehicle, and the office does not manage them yet.** A vehicle has at most one driver on its call sign, and there is no screen to add, edit or reassign drivers; they come from the scenario. A driver's licence and DBS still sit with the vehicle's crew record, not the driver, so only the driver's badges are checked against the dispatch rule.
@@ -240,10 +250,10 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 
 ## Data protection
 
-Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. A driver's phone is sent only its own route, never the whole plan. Driver names in the sample data are invented staff names, not real people. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
+Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. A driver's phone is sent only its own route, never the whole plan. Driver names in the sample data are invented staff names, not real people. The real school list holds only what the public register publishes about each school, and nothing about any pupil or member of staff. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
 
 ## Credits
 
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Routing by [OSRM](https://project-osrm.org). Optimisation by [Google OR-Tools](https://developers.google.com/optimization). Typeface: [Overpass](https://overpassfont.org). The public OpenStreetMap tile server is used for the map background, which is fine for a demo but [not for heavy use](https://operations.osmfoundation.org/policies/tiles/).
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. School list from [Get Information about Schools](https://get-information-schools.service.gov.uk), Department for Education: contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Routing by [OSRM](https://project-osrm.org). Optimisation by [Google OR-Tools](https://developers.google.com/optimization). Typeface: [Overpass](https://overpassfont.org). The public OpenStreetMap tile server is used for the map background, which is fine for a demo but [not for heavy use](https://operations.osmfoundation.org/policies/tiles/).
 
 Built with AI assistance (Claude). The reasoning behind each design choice is in [docs/decisions](docs/decisions/README.md).

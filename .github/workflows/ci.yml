@@ -106,6 +106,18 @@ jobs:
           jq '.summary' plan.json
           jq --exit-status '.summary.pupilsAssigned == 8 and (.validationIssues | length) == 0' plan.json
 
+          # The real schools list is built into the image: every borough is offered, and a
+          # scenario around Birmingham's schools plans with every pupil placed and no rule broken.
+          curl --silent --fail --cookie cookies.txt http://localhost:8080/api/areas \
+            | jq --exit-status '(.areas | length) == 8 and (.areas | index("Birmingham")) != null and (.source | test("Open Government Licence"))'
+          test "$(status_of --cookie cookies.txt "http://localhost:8080/api/scenarios/sample?pupils=8&area=Atlantis")" = "400"
+          curl --silent --fail --cookie cookies.txt "http://localhost:8080/api/scenarios/sample?pupils=12&seed=7&area=Birmingham" --output real.json
+          jq --exit-status '(.schoolSource | test("Get Information about Schools")) and all(.schools[]; .id | test("^[0-9]{6}$"))' real.json
+          jq --null-input --slurpfile scenario real.json \
+            '{scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' \
+            | curl --silent --fail --cookie cookies.txt --request POST "${json[@]}" --data @- http://localhost:8080/api/plans \
+            | jq --exit-status '.summary.pupilsAssigned == 12 and (.validationIssues | length) == 0'
+
           # Signing out ends it.
           test "$(status_of --cookie cookies.txt --cookie-jar cookies.txt --request DELETE http://localhost:8080/api/session)" = "204"
           test "$(status_of --cookie cookies.txt http://localhost:8080/api/runs)" = "401"

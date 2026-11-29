@@ -138,6 +138,15 @@ Each entry below is a choice made while building version 0.1, with the short rea
 44. **Driver badges live on the driver; the vehicle's crew checks were left where they were.**
     The new driver-badge checks (`DriverBadge`, `DriverSchoolBadge`) are the thing a dispatch system records against the person, and they sit on `Driver.Compliance`. The existing `DriverLicence` and `DriverDbs` checks stay on the vehicle's crew record for now, to avoid disturbing the compliance dashboard that already reads them. Moving them onto the driver, and showing driver compliance on the dashboard, is a follow-up; this change is deliberately additive.
 
+45. **Real special schools, from the public register, with everything else made up.**
+    Invented "Demo School A" made the demo look like a toy, and the domain is only convincing on a real map. School names and positions are public (GIAS, Open Government Licence), so the seven West Midlands boroughs' special schools are built into the app. Pupils, homes, bell times, drivers and prices stay invented, so nothing about a real child, a real journey or a real contract is implied.
+
+46. **The school list is a checked-in file built by a script, not fetched at run time.**
+    The app has to start with no network, the CI and tests must be repeatable, and the register's download is a 60 MB file of every establishment in England. A small TSV, embedded in `Core`, keeps only eight facts per school; `scripts/schools/build_schools.py` rebuilds it from a new download and refuses one that does not look like the register.
+
+47. **A scenario takes a cluster of nearby schools, not the whole area.**
+    One operator's contract covers schools near each other, and spreading 60 pupils across 69 schools would give mostly one-pupil schools and nothing to share. A random school and its nearest neighbours are chosen; homes are placed a few kilometres from each pupil's school, so journeys stay within guideline times.
+
 ## Template
 
 ```markdown

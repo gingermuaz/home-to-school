@@ -7,6 +7,8 @@ import { weekTotals } from '../week'
 
 interface Props {
   settings: ScenarioSettings
+  /** Areas the API has real special schools for. */
+  areas: string[]
   onChange: (settings: ScenarioSettings) => void
   onDateChange: (date: string) => void
   scenario: Scenario | null
@@ -25,6 +27,7 @@ const searchTimes = [5, 15, 30, 60]
 
 export default function Controls({
   settings,
+  areas,
   onChange,
   onDateChange,
   scenario,
@@ -53,6 +56,30 @@ export default function Controls({
   return (
     <section className="section" aria-labelledby="scenario-heading">
       <h2 id="scenario-heading">Scenario</h2>
+
+      <div className="fields single">
+        <label>
+          Schools
+          <select value={settings.area} onChange={(event) => onChange({ ...settings, area: event.target.value })}>
+            {areas.map((area) => (
+              <option key={area} value={area}>
+                {area === 'West Midlands' ? 'All seven West Midlands boroughs' : area}
+              </option>
+            ))}
+            <option value="">Made-up schools</option>
+          </select>
+        </label>
+      </div>
+      <p className="field-help">
+        {scenario?.schoolSource ? (
+          <>
+            Real special schools, chosen as one operator&rsquo;s cluster. Their bell times are made up, as are the
+            pupils, homes, fleet and drivers. {scenario.schoolSource}
+          </>
+        ) : (
+          'Choose an area to plan around its real special schools, then make a new scenario.'
+        )}
+      </p>
 
       <div className="fields">
         <label>

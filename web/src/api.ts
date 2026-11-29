@@ -43,6 +43,14 @@ export interface Scenario {
   pupils: Pupil[]
   fleet: Vehicle[]
   drivers: Driver[]
+  /** Where the schools come from when they are real, for the attribution; null when they are made up. */
+  schoolSource?: string | null
+}
+
+/** The areas a sample scenario can be built around, and where their real schools come from. */
+export interface AreaList {
+  areas: string[]
+  source: string
 }
 
 /** A driver, linked to a vehicle and its routes by a call sign. The name is made up. */
@@ -222,10 +230,26 @@ async function failure(response: Response): Promise<Error> {
   }
 }
 
-/** With a date, a few pupils are given made-up absences in the fortnight from that week's Monday. */
-export async function fetchSampleScenario(pupils: number, seed: number, weekOf: string, signal?: AbortSignal): Promise<Scenario> {
+/**
+ * With a date, a few pupils are given made-up absences in the fortnight from that week's Monday.
+ * With an area, the schools are real special schools there; empty makes the schools up too.
+ */
+export async function fetchSampleScenario(
+  pupils: number,
+  seed: number,
+  weekOf: string,
+  area: string,
+  signal?: AbortSignal,
+): Promise<Scenario> {
   const week = weekOf ? `&weekOf=${weekOf}` : ''
-  const response = await ask(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}${week}`, { signal })
+  const where = area ? `&area=${encodeURIComponent(area)}` : ''
+  const response = await ask(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}${week}${where}`, { signal })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+export async function fetchAreas(signal?: AbortSignal): Promise<AreaList> {
+  const response = await ask('/api/areas', { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }

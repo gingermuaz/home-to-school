@@ -23,6 +23,9 @@ public sealed record SheetLinkResponse(string Token, DateTime ExpiresAtUtc);
 
 public sealed record ApiInfo(string Name, string TravelTimeSource, int MaxPupils, string RunStore);
 
+/// <summary>The areas a sample scenario can be built around, with where their real schools come from.</summary>
+public sealed record AreaList(IReadOnlyList<string> Areas, string Source);
+
 internal static class RateLimits
 {
     public const string Planning = "planning";

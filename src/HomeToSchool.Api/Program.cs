@@ -161,7 +161,9 @@ api.MapDelete("/session", async (HttpContext http) =>
     return Results.NoContent();
 }).AllowAnonymous();
 
-api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf) =>
+api.MapGet("/areas", () => new AreaList(RealSchools.Areas, RealSchools.Source));
+
+api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf, string? area) =>
 {
     var count = pupils ?? 60;
     if (count is < 1 or > ScenarioValidator.MaxPupils)
@@ -172,8 +174,18 @@ api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf) =>
         });
     }
 
+    // With an area, the schools are real ones there; everything else is still made up.
+    if (string.IsNullOrEmpty(area)) area = null;
+    if (area is not null && !RealSchools.Areas.Contains(area, StringComparer.Ordinal))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["area"] = [$"Must be one of: {string.Join(", ", RealSchools.Areas)}."],
+        });
+    }
+
     // With a week, a few pupils are away on odd days and the fleet has compliance records, a few of them lapsed.
-    return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42, weekOf));
+    return Results.Ok(SyntheticScenarioGenerator.Generate(count, seed ?? 42, weekOf, area));
 });
 
 api.MapGet("/compliance/sample", (int? vehicles, int? seed, DateOnly? asOf, int? warnWithinDays) =>
