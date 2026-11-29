@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { fetchProgress, type RouteStatus, type RunProgress } from '../api'
 import { formatLongDay } from '../dates'
 import { formatClock, formatTime, plural } from '../format'
-import { sheetLink } from '../sheet'
+import DriverLink from './DriverLink'
 import { describe } from '../usePlanner'
 
 interface Props {
@@ -129,9 +129,7 @@ export default function DispatchBoard({ runId }: Props) {
                     {route.lastDoneAtUtc && <span>Last marked at {formatClock(new Date(route.lastDoneAtUtc))}</span>}
                   </div>
 
-                  <a className="link" href={sheetLink(progress.runId, route.number)} aria-label={`Run sheet for route ${route.number}`}>
-                    Run sheet
-                  </a>
+                  <DriverLink runId={progress.runId} routeNumber={route.number} compact />
                 </li>
               )
             })}

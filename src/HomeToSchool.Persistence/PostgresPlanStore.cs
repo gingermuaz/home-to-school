@@ -61,7 +61,7 @@ public sealed class PostgresPlanStore(PlanDbContext db) : IPlanStore
             RunJson.Deserialize<PlanResult>(row.ResultJson));
     }
 
-    // The database removes a run's stop marks with it (see the stop_ticks script).
+    // The database removes a run's stop marks and run sheet links with it (see their scripts).
     public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.Runs.Where(r => r.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
 
@@ -97,5 +97,24 @@ public sealed class PostgresPlanStore(PlanDbContext db) : IPlanStore
             ON CONFLICT DO NOTHING
             """,
             cancellationToken);
+    }
+
+    public async Task AddSheetLinkAsync(string tokenHash, SheetLink link, CancellationToken cancellationToken = default)
+    {
+        db.SheetLinks.Add(new StoredSheetLink
+        {
+            TokenHash = tokenHash,
+            RunId = link.RunId,
+            RouteNumber = link.RouteNumber,
+            ExpiresAtUtc = link.ExpiresAtUtc,
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<SheetLink?> FindSheetLinkAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        var row = await db.SheetLinks.AsNoTracking().FirstOrDefaultAsync(l => l.TokenHash == tokenHash, cancellationToken);
+        return row is null ? null : new SheetLink(row.RunId, row.RouteNumber, row.ExpiresAtUtc);
     }
 }

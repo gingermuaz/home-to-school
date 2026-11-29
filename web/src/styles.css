@@ -1384,7 +1384,7 @@ a.button {
 .board-head,
 .board-route {
   display: grid;
-  grid-template-columns: minmax(11rem, 1.3fr) minmax(13rem, 1.4fr) minmax(12rem, 1.6fr) auto;
+  grid-template-columns: minmax(11rem, 1.3fr) minmax(13rem, 1.4fr) minmax(12rem, 1.6fr) 7.5rem;
   column-gap: 1.25rem;
   align-items: start;
 }
@@ -1457,5 +1457,115 @@ a.button {
     grid-template-columns: 1fr;
     row-gap: 0.625rem;
     padding: 1rem 0;
+  }
+}
+
+/* Sign-in: the one page the office sees before anything else. */
+
+.sign-in {
+  max-width: 28rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  font-size: var(--step-0);
+}
+
+.sign-in .masthead p {
+  max-width: none;
+}
+
+.sign-in .alert {
+  margin-top: 1rem;
+}
+
+.sign-in .actions {
+  margin-bottom: 1rem;
+}
+
+/* Signing out sits at the far end of the top bar, away from the tabs. */
+.topnav .sign-out {
+  margin-left: auto;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: #c3d0d6;
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.topnav .sign-out:hover {
+  color: #fff;
+}
+
+/* A link for a driver: made on request, then shown once with ways to pass it on. */
+
+.driver-link {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  justify-items: start;
+}
+
+.driver-link label {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  font-size: var(--step--1);
+  font-weight: 650;
+}
+
+.driver-link input {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 400;
+}
+
+.driver-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.driver-link .field-help,
+.driver-link .alert {
+  margin-top: 0;
+}
+
+.board-route .driver-link {
+  margin-top: 0;
+  justify-items: end;
+}
+
+.board-route .driver-link.made {
+  justify-items: start;
+}
+
+/* Once made, a link needs room, so it takes a line of its own under its route. */
+.board-route .driver-link.made {
+  grid-column: 1 / -1;
+  max-width: 36rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 52rem) {
+  .topnav .sign-out {
+    position: absolute;
+    top: 0.625rem;
+    right: 1rem;
+  }
+
+  .topnav {
+    position: relative;
   }
 }

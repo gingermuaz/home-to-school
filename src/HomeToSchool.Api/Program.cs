@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using HomeToSchool.Api;
@@ -9,6 +10,8 @@ using HomeToSchool.Core.Synthetic;
 using HomeToSchool.Core.Travel;
 using HomeToSchool.Optimisation;
 using HomeToSchool.Persistence;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +30,39 @@ builder.Services.AddRateLimiter(limiter =>
         options.QueueLimit = 4;
         options.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
     });
+
+    // Guessing a password gets ten tries a minute from one address.
+    limiter.AddPolicy(RateLimits.SignIn, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
+
+// The office signs in and is remembered by a cookie. This is an API, so a request that
+// is not signed in gets a 401 to act on, not a redirect to a page.
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
+builder.Services.AddSingleton<OfficeAccount>();
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "home-to-school";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
 
 // Travel times come from OSRM when a server is configured, otherwise from a straight-line estimate.
 var straightLine = new StraightLineRoadNetwork();
@@ -69,8 +104,20 @@ if (usePostgres)
     await app.Services.InitialisePostgresPlanStoreAsync();
 }
 
+// Made now, not on the first sign-in, so a password that is too short stops the app from starting.
+var office = app.Services.GetRequiredService<OfficeAccount>();
+if (office.GeneratedPassword is { } madeUp)
+{
+    app.Logger.LogWarning(
+        "No office password is set, so one has been made up for this run. Sign in as {Username} with the password {Password}. Set Auth__OfficePassword to choose your own.",
+        office.Username,
+        madeUp);
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 
 // Serves the built web app from wwwroot when it is there (see web/README.md).
@@ -79,13 +126,40 @@ app.UseStaticFiles();
 
 app.MapHealthChecks("/healthz");
 
-var api = app.MapGroup("/api");
+// Everything under /api needs the office to be signed in, unless it says otherwise.
+var api = app.MapGroup("/api").RequireAuthorization();
 
 api.MapGet("/info", (IRoadNetwork roadNetwork, IPlanStore store) => new ApiInfo(
     "Home to School route planner",
     roadNetwork.Name,
     ScenarioValidator.MaxPupils,
-    store.Name));
+    store.Name)).AllowAnonymous();
+
+// Signing in, finding out who is signed in, and signing out.
+api.MapPost("/session", async (SignInRequest request, OfficeAccount account, HttpContext http) =>
+{
+    if (!account.Accepts(request.Username, request.Password))
+    {
+        return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "That username or password is not right.");
+    }
+
+    var identity = new ClaimsIdentity(
+        [new Claim(ClaimTypes.Name, account.Username), new Claim(ClaimTypes.Role, Roles.Office)],
+        CookieAuthenticationDefaults.AuthenticationScheme);
+    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
+    return Results.Ok(new SessionInfo(account.Username));
+}).AllowAnonymous().RequireRateLimiting(RateLimits.SignIn);
+
+// Asking who is signed in is not an error when nobody is, so this answers either way.
+api.MapGet("/session", (ClaimsPrincipal user) =>
+    new SessionInfo(user.Identity is { IsAuthenticated: true } identity ? identity.Name : null)).AllowAnonymous();
+
+api.MapDelete("/session", async (HttpContext http) =>
+{
+    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.NoContent();
+}).AllowAnonymous();
 
 api.MapGet("/scenarios/sample", (int? pupils, int? seed, DateOnly? weekOf) =>
 {
@@ -195,8 +269,45 @@ api.MapPut("/runs/{id:guid}/routes/{route:int}/stops/{stop:int}", async (Guid id
     return Results.NoContent();
 });
 
+// A link to one route's run sheet, for the office to send to its driver.
+api.MapPost("/runs/{id:guid}/routes/{route:int}/sheet-link", async (Guid id, int route, IPlanStore store, CancellationToken cancellationToken) =>
+{
+    var run = await store.GetAsync(id, cancellationToken);
+    if (run is null || !RunProgress.HasStop(run, route, 0))
+    {
+        return Results.NotFound();
+    }
+
+    var (token, link) = await SheetAccess.CreateAsync(store, id, route, DateTime.UtcNow, cancellationToken);
+    return Results.Ok(new SheetLinkResponse(token, link.ExpiresAtUtc));
+});
+
+// A driver has no account. The token in their link is what lets them in, to their own route and nothing else.
+api.MapGet("/sheets/{token}", async (string token, IPlanStore store, CancellationToken cancellationToken) =>
+{
+    if (await SheetAccess.OpenAsync(store, token, DateTime.UtcNow, cancellationToken) is not var (run, link))
+    {
+        return Results.NotFound();
+    }
+
+    var ticks = await store.GetTicksAsync(run.Id, cancellationToken);
+    return Results.Ok(DriverSheet.For(run, link.RouteNumber, ticks));
+}).AllowAnonymous();
+
+api.MapPut("/sheets/{token}/stops/{stop:int}", async (string token, int stop, StopDoneRequest request, IPlanStore store, CancellationToken cancellationToken) =>
+{
+    if (await SheetAccess.OpenAsync(store, token, DateTime.UtcNow, cancellationToken) is not var (run, link)
+        || !RunProgress.HasStop(run, link.RouteNumber, stop))
+    {
+        return Results.NotFound();
+    }
+
+    await store.SetTickAsync(run.Id, link.RouteNumber, stop, request.Done, cancellationToken);
+    return Results.NoContent();
+}).AllowAnonymous();
+
 // An unknown API path is a 404, not the web app's page.
-api.MapFallback(() => Results.NotFound());
+api.MapFallback(() => Results.NotFound()).AllowAnonymous();
 
 if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
 {

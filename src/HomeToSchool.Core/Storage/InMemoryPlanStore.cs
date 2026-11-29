@@ -16,6 +16,7 @@ public sealed class InMemoryPlanStore : IPlanStore
     // A sequence number gives a stable newest-first order even when two runs are saved in the same instant.
     private readonly ConcurrentDictionary<Guid, (SavedRun Run, long Sequence)> _runs = new();
     private readonly ConcurrentDictionary<(Guid RunId, int RouteNumber, int StopIndex), DateTime> _ticks = new();
+    private readonly ConcurrentDictionary<string, SheetLink> _sheetLinks = new();
     private long _sequence;
 
     public string Name => StoreName;
@@ -49,6 +50,11 @@ public sealed class InMemoryPlanStore : IPlanStore
             _ticks.TryRemove(key, out _);
         }
 
+        foreach (var entry in _sheetLinks.Where(entry => entry.Value.RunId == id))
+        {
+            _sheetLinks.TryRemove(entry.Key, out _);
+        }
+
         return Task.FromResult(removed);
     }
 
@@ -79,4 +85,13 @@ public sealed class InMemoryPlanStore : IPlanStore
 
         return Task.CompletedTask;
     }
+
+    public Task AddSheetLinkAsync(string tokenHash, SheetLink link, CancellationToken cancellationToken = default)
+    {
+        _sheetLinks[tokenHash] = link;
+        return Task.CompletedTask;
+    }
+
+    public Task<SheetLink?> FindSheetLinkAsync(string tokenHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_sheetLinks.GetValueOrDefault(tokenHash));
 }

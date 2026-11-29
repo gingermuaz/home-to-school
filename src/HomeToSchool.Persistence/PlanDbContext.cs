@@ -14,6 +14,8 @@ public sealed class PlanDbContext(DbContextOptions<PlanDbContext> options) : DbC
 
     public DbSet<StoredStopTick> Ticks => Set<StoredStopTick>();
 
+    public DbSet<StoredSheetLink> SheetLinks => Set<StoredSheetLink>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var run = modelBuilder.Entity<StoredRun>();
@@ -32,5 +34,11 @@ public sealed class PlanDbContext(DbContextOptions<PlanDbContext> options) : DbC
 
         tick.ToTable("stop_ticks");
         tick.HasKey(t => new { t.RunId, t.RouteNumber, t.StopIndex });
+
+        var link = modelBuilder.Entity<StoredSheetLink>();
+
+        link.ToTable("sheet_links");
+        link.HasKey(l => l.TokenHash);
+        link.Property(l => l.TokenHash).HasMaxLength(64);
     }
 }

@@ -181,6 +181,19 @@ export interface RunProgress {
   routesFinished: number
 }
 
+/** Sent to the window when the API says the office is not signed in, so the app can show the sign-in page. */
+export const signedOutEvent = 'home-to-school:signed-out'
+
+/** A request made as the office. If the session has ended, the app is told and the caller gets a plain message. */
+async function ask(input: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, init)
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(signedOutEvent))
+    throw new Error('You are signed out. Sign in to carry on.')
+  }
+  return response
+}
+
 /** Turns an API error response into one readable message. */
 async function failure(response: Response): Promise<Error> {
   try {
@@ -198,13 +211,13 @@ async function failure(response: Response): Promise<Error> {
 /** With a date, a few pupils are given made-up absences in the fortnight from that week's Monday. */
 export async function fetchSampleScenario(pupils: number, seed: number, weekOf: string, signal?: AbortSignal): Promise<Scenario> {
   const week = weekOf ? `&weekOf=${weekOf}` : ''
-  const response = await fetch(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}${week}`, { signal })
+  const response = await ask(`/api/scenarios/sample?pupils=${pupils}&seed=${seed}${week}`, { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }
 
 export async function requestPlan(scenario: Scenario, options: PlanningOptions, signal?: AbortSignal): Promise<PlanResult> {
-  const response = await fetch('/api/plans', {
+  const response = await ask('/api/plans', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ scenario, options }),
@@ -216,7 +229,7 @@ export async function requestPlan(scenario: Scenario, options: PlanningOptions, 
 
 /** Plans the scenario and keeps the result under a name. What comes back is exactly what was saved. */
 export async function saveRun(name: string, scenario: Scenario, options: PlanningOptions, signal?: AbortSignal): Promise<SavedRun> {
-  const response = await fetch('/api/runs', {
+  const response = await ask('/api/runs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, scenario, options }),
@@ -227,13 +240,13 @@ export async function saveRun(name: string, scenario: Scenario, options: Plannin
 }
 
 export async function fetchRuns(signal?: AbortSignal): Promise<SavedRunSummary[]> {
-  const response = await fetch('/api/runs', { signal })
+  const response = await ask('/api/runs', { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }
 
 export async function fetchRun(id: string, signal?: AbortSignal): Promise<SavedRun> {
-  const response = await fetch(`/api/runs/${id}`, { signal })
+  const response = await ask(`/api/runs/${id}`, { signal })
   if (response.status === 404) throw new Error('That run is no longer saved. It may have been deleted.')
   if (!response.ok) throw await failure(response)
   return response.json()
@@ -241,29 +254,99 @@ export async function fetchRun(id: string, signal?: AbortSignal): Promise<SavedR
 
 /** A run that has already gone counts as deleted. */
 export async function deleteRun(id: string): Promise<void> {
-  const response = await fetch(`/api/runs/${id}`, { method: 'DELETE' })
+  const response = await ask(`/api/runs/${id}`, { method: 'DELETE' })
   if (!response.ok && response.status !== 404) throw await failure(response)
 }
 
 export async function fetchInfo(signal?: AbortSignal): Promise<ApiInfo> {
-  const response = await fetch('/api/info', { signal })
+  const response = await ask('/api/info', { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
 }
 
 export async function fetchProgress(runId: string, signal?: AbortSignal): Promise<RunProgress> {
-  const response = await fetch(`/api/runs/${runId}/progress`, { signal })
+  const response = await ask(`/api/runs/${runId}/progress`, { signal })
   if (response.status === 404) throw new Error('That run is no longer saved. It may have been deleted.')
   if (!response.ok) throw await failure(response)
   return response.json()
 }
 
-/** Marks a stop on a route as done, or as not done after all. */
-export async function setStopDone(runId: string, routeNumber: number, stopIndex: number, done: boolean): Promise<void> {
-  const response = await fetch(`/api/runs/${runId}/routes/${routeNumber}/stops/${stopIndex}`, {
+/** One line of a driver's run sheet, as the API sets it out. */
+export interface SheetStop {
+  index: number
+  time: string
+  kind: StopKind
+  title: string
+  detail: string
+  needs: string[]
+  done: boolean
+}
+
+/** Everything a driver needs for one route. The API builds it, and sends nothing about any other route. */
+export interface DriverSheet {
+  runName: string
+  routeNumber: number
+  date: string | null
+  vehicle: string
+  vehicleId: string
+  pupils: number
+  schools: number
+  leaves: string
+  back: string
+  timesAreEstimates: boolean
+  stops: SheetStop[]
+}
+
+// A driver has no account. The token in their link is what the API goes by, so these
+// two calls are made as nobody in particular and do not use ask().
+
+export async function fetchSheet(token: string, signal?: AbortSignal): Promise<DriverSheet> {
+  const response = await fetch(`/api/sheets/${token}`, { signal })
+  if (response.status === 404) throw new Error('This link does not open a run sheet. It may have expired, or the run may have been deleted. Ask the office for a new one.')
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+/** Marks a stop on the driver's own route as done, or as not done after all. */
+export async function markSheetStop(token: string, stopIndex: number, done: boolean): Promise<void> {
+  const response = await fetch(`/api/sheets/${token}/stops/${stopIndex}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ done }),
   })
   if (!response.ok) throw await failure(response)
+}
+
+/** Makes a new link to one route's run sheet. The token comes back once, here, and cannot be asked for again. */
+export async function createSheetLink(runId: string, routeNumber: number): Promise<{ token: string; expiresAtUtc: string }> {
+  const response = await ask(`/api/runs/${runId}/routes/${routeNumber}/sheet-link`, { method: 'POST' })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+// Signing in and out. These talk about the session itself, so they do not use ask().
+
+/** Who is signed in, or null if nobody is. */
+export async function fetchSession(signal?: AbortSignal): Promise<{ username: string } | null> {
+  const response = await fetch('/api/session', { signal })
+  if (!response.ok) throw await failure(response)
+
+  const session = (await response.json()) as { username: string | null }
+  return session.username ? { username: session.username } : null
+}
+
+export async function signIn(username: string, password: string): Promise<{ username: string }> {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  if (response.status === 401) throw new Error('That username or password is not right.')
+  if (response.status === 429) throw new Error('Too many tries. Wait a minute, then try again.')
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+export async function signOut(): Promise<void> {
+  await fetch('/api/session', { method: 'DELETE' })
 }

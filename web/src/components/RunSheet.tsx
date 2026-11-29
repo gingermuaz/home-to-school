@@ -1,39 +1,37 @@
 import { useEffect, useState } from 'react'
-import { fetchProgress, fetchRun, setStopDone, type SavedRun } from '../api'
+import { fetchSheet, markSheetStop, type DriverSheet } from '../api'
 import { formatLongDay } from '../dates'
-import { plural } from '../format'
-import { buildRunSheet } from '../sheet'
+import { formatTime, plural } from '../format'
 import { describe } from '../usePlanner'
 
 interface Props {
-  runId: string
-  routeNumber: number
-  onBack: () => void
+  /** The secret from the driver's link. It opens this one route and nothing else. */
+  token: string
 }
 
 /**
  * One route of a saved run, set out for the driver: where to be and when, who gets on and
- * what they need. It is made for a phone, and opens from a link, so it has no planner around it.
- * Marking a stop as done tells the office, which sees it on the progress board.
+ * what they need. It is made for a phone, opens from a link, and needs no sign-in: the
+ * link is the driver's own. Marking a stop as done tells the office.
  */
-export default function RunSheet({ runId, routeNumber, onBack }: Props) {
-  const [run, setRun] = useState<SavedRun | null>(null)
+export default function RunSheet({ token }: Props) {
+  const [sheet, setSheet] = useState<DriverSheet | null>(null)
   const [done, setDone] = useState<number[]>([])
   const [error, setError] = useState<string | null>(null)
   const [notSaved, setNotSaved] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([fetchRun(runId, controller.signal), fetchProgress(runId, controller.signal)])
-      .then(([saved, progress]) => {
-        setRun(saved)
-        setDone(progress.routes.find((route) => route.number === routeNumber)?.doneStops ?? [])
+    fetchSheet(token, controller.signal)
+      .then((loaded) => {
+        setSheet(loaded)
+        setDone(loaded.stops.filter((stop) => stop.done).map((stop) => stop.index))
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(describe(cause))
       })
     return () => controller.abort()
-  }, [runId, routeNumber])
+  }, [token])
 
   /** Shows the change at once, tells the office, and puts it back if the office could not be told. */
   async function toggle(index: number) {
@@ -44,35 +42,27 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
     setDone(wasDone ? withoutIt : withIt)
     setNotSaved(false)
     try {
-      await setStopDone(runId, routeNumber, index, !wasDone)
+      await markSheetStop(token, index, !wasDone)
     } catch {
       setDone(wasDone ? withIt : withoutIt)
       setNotSaved(true)
     }
   }
 
-  const sheet = run ? buildRunSheet(run, routeNumber) : null
-
   if (!sheet) {
     return (
       <div className="sheet">
         <header className="masthead">
-          <h1>Route {routeNumber}</h1>
-          <p>Driver’s run sheet</p>
+          <h1>Driver’s run sheet</h1>
         </header>
         <section className="section">
-          {error && (
+          {error ? (
             <p className="alert" role="alert">
               {error}
             </p>
+          ) : (
+            <p className="hint">Loading the run sheet</p>
           )}
-          {!error && !run && <p className="hint">Loading the run sheet</p>}
-          {run && <p>“{run.name}” has no route {routeNumber}. It may have been planned again since this link was made.</p>}
-          <p className="sheet-foot">
-            <button type="button" className="link" onClick={onBack}>
-              Go to the planner
-            </button>
-          </p>
         </section>
       </div>
     )
@@ -92,8 +82,8 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
 
       <section className="section">
         <p className="sheet-summary">
-          Leave the depot at <strong>{sheet.leaves}</strong>. {plural(sheet.pupils, 'pupil')} to{' '}
-          {plural(sheet.schools, 'school')}, back at <strong>{sheet.back}</strong>.
+          Leave the depot at <strong>{formatTime(sheet.leaves)}</strong>. {plural(sheet.pupils, 'pupil')} to{' '}
+          {plural(sheet.schools, 'school')}, back at <strong>{formatTime(sheet.back)}</strong>.
         </p>
         {sheet.timesAreEstimates && (
           <p className="caveat">
@@ -111,9 +101,9 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
       </section>
 
       <ol className="sheet-stops">
-        {sheet.stops.map((stop, index) => (
-          <li key={index} className={done.includes(index) ? 'sheet-stop done' : 'sheet-stop'}>
-            <time>{stop.time}</time>
+        {sheet.stops.map((stop) => (
+          <li key={stop.index} className={done.includes(stop.index) ? 'sheet-stop done' : 'sheet-stop'}>
+            <time>{formatTime(stop.time)}</time>
             <div className="sheet-stop-text">
               <strong>{stop.title}</strong>
               <span>{stop.detail}</span>
@@ -128,9 +118,9 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
             <label className="tick">
               <input
                 type="checkbox"
-                checked={done.includes(index)}
-                aria-label={`${stop.title}, ${stop.time}: done`}
-                onChange={() => void toggle(index)}
+                checked={done.includes(stop.index)}
+                aria-label={`${stop.title}, ${formatTime(stop.time)}: done`}
+                onChange={() => void toggle(stop.index)}
               />
               <span aria-hidden="true">Done</span>
             </label>
@@ -139,10 +129,8 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
       </ol>
 
       <p className="sheet-foot">
-        From the saved run “{sheet.runName}”. The office sees each stop you mark as done.{' '}
-        <button type="button" className="link" onClick={onBack}>
-          Go to the planner
-        </button>
+        From the saved run “{sheet.runName}”. The office sees each stop you mark as done. This link is yours: do not
+        pass it on.
       </p>
     </div>
   )
