@@ -124,7 +124,7 @@ No password is set in this repository. If you do not set one, the app makes one 
 docker compose logs app | grep "password"
 ```
 
-To choose your own, set `Auth__OfficePassword` (at least 12 characters) before starting, for example `Auth__OfficePassword='choose-your-own-here' docker compose up --build`. Put a real one in a secret store, not in a file in the repository.
+To choose your own, set `Auth__OfficePassword` (at least 12 characters) before starting, putting your own in place of the words in angle brackets: `Auth__OfficePassword='<a password of your own>' docker compose up --build`. Put a real one in a secret store, not in a file in the repository.
 
 ### With real road times
 
