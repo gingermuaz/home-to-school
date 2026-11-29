@@ -1,5 +1,7 @@
+using HomeToSchool.Core.Compliance;
 using HomeToSchool.Core.Domain;
 using HomeToSchool.Core.Planning;
+using HomeToSchool.Core.Synthetic;
 using HomeToSchool.Optimisation;
 
 namespace HomeToSchool.Tests;
@@ -61,5 +63,35 @@ public class CompliancePlanningTests
         Assert.Empty(plan.UnassignedPupilIds);
         Assert.DoesNotContain(plan.Routes, route => route.VehicleId == "TAXI-BAD");
         Assert.Empty(PlanValidator.Validate(scenario, plan, matrix, options));
+    }
+
+    [Fact]
+    public void A_made_up_scenario_for_a_week_has_some_lapsed_vehicles_and_the_optimiser_plans_without_them()
+    {
+        // 1 June 2026 is a Monday, so pupils travel and the fleet's records are as of that day.
+        var scenario = SyntheticScenarioGenerator.Generate(pupilCount: 24, seed: 11, weekOf: ServiceDate);
+        var options = new PlanningOptions { SolverTimeLimitSeconds = 2, ServiceDate = ServiceDate };
+        var lapsed = scenario.Fleet.Where(vehicle => !ComplianceEvaluator.IsUsableOn(vehicle, ServiceDate)).Select(vehicle => vehicle.Id).ToHashSet();
+
+        Assert.NotEmpty(lapsed);
+        Assert.True(lapsed.Count < scenario.Fleet.Count / 2);
+
+        var matrix = TestData.MatrixFor(scenario);
+        var problem = RoutingProblemBuilder.Build(scenario, matrix, options);
+        var solution = new OrToolsRoutingSolver().Solve(problem, TestContext.Current.CancellationToken);
+        var plan = PlanBuilder.Build(scenario, problem, solution, options);
+
+        Assert.Empty(plan.UnassignedPupilIds);
+        Assert.DoesNotContain(plan.Routes, route => lapsed.Contains(route.VehicleId));
+        Assert.Empty(PlanValidator.Validate(scenario, plan, matrix, options));
+    }
+
+    [Fact]
+    public void A_made_up_scenario_with_no_week_has_no_compliance_records_so_nothing_is_ever_left_out()
+    {
+        var scenario = SyntheticScenarioGenerator.Generate(pupilCount: 24, seed: 11);
+
+        Assert.True(scenario.Fleet.All(vehicle => vehicle.Compliance.Count == 0));
+        Assert.True(scenario.Fleet.All(vehicle => ComplianceEvaluator.IsUsableOn(vehicle, ServiceDate)));
     }
 }

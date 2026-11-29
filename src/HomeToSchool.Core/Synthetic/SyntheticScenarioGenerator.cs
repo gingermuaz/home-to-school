@@ -36,8 +36,9 @@ public static class SyntheticScenarioGenerator
     public const int AbsenceWindowSchoolDays = 10;
 
     /// <param name="weekOf">
-    /// Any date in the week to make up absences from. They fall in the fortnight starting
-    /// that Monday. Without it, pupils have travel days but no absences.
+    /// Any date in the week the scenario is for. With it, a few pupils are away on odd days in
+    /// the fortnight starting that Monday, and the fleet has compliance records as of that
+    /// Monday, a few of them lapsed. Without it, there are no absences and no records.
     /// </param>
     public static Scenario Generate(int pupilCount = 60, int seed = 42, DateOnly? weekOf = null)
     {
@@ -49,7 +50,7 @@ public static class SyntheticScenarioGenerator
         var depot = new Depot("Operator depot (synthetic)", PointAt(0.45 + Jitter(random), 0.42 + Jitter(random)));
         var schools = BuildSchools(random, Math.Clamp(pupilCount / 10, 2, SchoolAnchors.Length));
         var pupils = WithAttendance(BuildPupils(random, pupilCount, schools), seed, weekOf);
-        var fleet = BuildFleet(pupilCount);
+        var fleet = weekOf is DateOnly week ? WithCompliance(BuildFleet(pupilCount), seed, MondayOf(week)) : BuildFleet(pupilCount);
 
         return new Scenario($"Synthetic scenario ({pupilCount} pupils, seed {seed})", depot, schools, pupils, fleet);
     }
@@ -147,6 +148,17 @@ public static class SyntheticScenarioGenerator
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Gives every vehicle made-up compliance records as of the Monday given, again from a
+    /// random stream of its own. Most are in date, so planning for a day in that week leaves
+    /// a few vehicles out, as a real fleet's paperwork would.
+    /// </summary>
+    private static List<Vehicle> WithCompliance(List<Vehicle> fleet, int seed, DateOnly monday)
+    {
+        var random = new Random(unchecked(seed * 104729 + 3));
+        return fleet.Select(vehicle => SyntheticComplianceGenerator.WithSyntheticCompliance(vehicle, random, monday)).ToList();
     }
 
     private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
