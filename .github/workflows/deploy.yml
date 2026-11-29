@@ -1,0 +1,101 @@
+name: Deploy
+
+# Deploys main to Azure Container Apps once CI has passed on it and published its image, or
+# deploys a chosen image by hand. It does nothing until Azure is set up: see docs/deploy.md.
+#
+# No cloud credential is stored in GitHub. The job signs in to Azure with OpenID Connect as an
+# identity that trusts only this repository's "production" environment, and that identity can
+# change one resource group and Terraform's state file, nothing else.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image to deploy, sha-<full commit hash> or a release tag such as v1.2.0. Empty deploys the commit this is run on.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deployment at a time, and never cancelled halfway through.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    if: >-
+      vars.AZURE_CLIENT_ID != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.output.outputs.url }}
+    defaults:
+      run:
+        working-directory: infra/azure
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+      TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+      TF_VAR_resource_group_name: ${{ vars.AZURE_RESOURCE_GROUP }}
+      TF_VAR_enable_database: ${{ vars.ENABLE_DATABASE || 'false' }}
+      TF_VAR_min_replicas: ${{ vars.MIN_REPLICAS || '0' }}
+      TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
+      # Checked by the image_tag variable's own rule: a commit tag or a release, never a moving tag.
+      TF_VAR_image_tag: ${{ inputs.image_tag || format('sha-{0}', github.event.workflow_run.head_sha || github.sha) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Initialise, with the state in Azure
+        run: |
+          terraform init \
+            -backend-config="resource_group_name=$TF_STATE_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$TF_STATE_STORAGE_ACCOUNT" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=home-to-school.tfstate"
+
+      - name: Plan
+        run: terraform plan -out=deploy.tfplan
+
+      - name: Apply
+        run: terraform apply deploy.tfplan
+
+      - id: output
+        name: Read the address
+        run: echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test the live app
+        env:
+          APP_URL: ${{ steps.output.outputs.url }}
+        run: |
+          # It may have been scaled to zero, so the first answer can take a little while.
+          for _ in $(seq 1 30); do
+            curl --silent --fail "$APP_URL/healthz" && break
+            sleep 10
+          done
+          curl --silent --fail "$APP_URL/api/info" | jq --exit-status '.name'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$APP_URL/api/runs")" = "401"
+          echo "Deployed $TF_VAR_image_tag to $APP_URL"

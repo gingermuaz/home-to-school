@@ -150,6 +150,27 @@ Each entry below is a choice made while building version 0.1, with the short rea
 48. **The shire counties around the boroughs are in the list too.**
     Councils send pupils across their borders, and an operator working for Birmingham also works for its neighbours. Staffordshire, Warwickshire and Worcestershire add 44 schools, some far from Birmingham (Leek, Evesham), so the importer's position check was widened to cover them. They are separate areas in the picker, so a cluster never mixes Leek with Coventry unless "all" is chosen.
 
+49. **Azure Container Apps, on the consumption plan.**
+    It runs the image CI already tests, unchanged, with HTTPS and a certificate handled by Azure, and it scales to zero, so an idle demo costs next to nothing. App Service would bill around the clock. AKS would be a cluster to run for one container. Azure, in UK South, is also what UK councils and .NET employers mostly use. The cost of scaling to zero is a slow first visit, and `MIN_REPLICAS=1` trades money for speed.
+
+50. **Terraform, not Bicep.**
+    Bicep is Azure's own language and needs no state file, but Terraform is what most infrastructure roles ask for. It also has a test framework with mocked providers, so the deployment's rules (one copy, HTTPS only, the password as a secret, no moving image tags) are checked on every pull request without an Azure subscription. The state is kept in Azure Storage, reachable only with an Entra ID role, and versioned.
+
+51. **The pipeline signs in with OpenID Connect, as an identity that can touch one resource group.**
+    No client secret or publish profile is stored in GitHub, so there is nothing to leak or rotate. A user-assigned managed identity trusts tokens from this repository's `production` environment only. Anything that needs rights across the subscription (registering resource providers, making the resource groups, assigning roles) is done once by the owner in `infra/bootstrap/bootstrap.sh`, not by Terraform on every run. That is why Terraform reads the resource group rather than creating it.
+
+52. **Images are published from main only, tagged by commit, with an SBOM and provenance.**
+    A pull request's build is tested and scanned but never pushed, so code that has not been reviewed cannot reach the registry. Tags are `sha-<full commit>` or a release version, never `latest`, and Terraform refuses anything else, so what is running can always be traced to a commit and rolled back by naming an earlier one. The image is built again for publishing rather than carried between jobs; the build cache keeps that quick.
+
+53. **Security checks fail the build rather than only report.**
+    Trivy fails CI on a high or critical vulnerability with a fix available in the image, and on a high or critical misconfiguration in the Terraform or Dockerfile. CodeQL runs on the C#, the TypeScript and the workflows. Vulnerabilities with no fix yet are left out on purpose: there is nothing to do about them but wait, and a gate that cannot be passed gets switched off. Third-party actions are pinned to a commit, because a tag can be moved to point at different code; GitHub's own actions are pinned to a major version, as before.
+
+54. **The database is optional, and off by default.**
+    A PostgreSQL server is billed every hour it exists, and the demo works without one. With it, the connection uses TLS with the certificate checked (`VerifyFull`), and the server accepts connections from Azure services only, because Container Apps on the consumption plan has no fixed outbound address. A private network would be tighter, at a cost; it is on the roadmap with managed-identity sign-in to the database.
+
+55. **Behind Azure's ingress, the app trusts the forwarded headers, set by one environment variable.**
+    Azure ends HTTPS and passes requests on over HTTP. Without `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, the app would think every request was plain HTTP, so the sign-in cookie would not be marked Secure, and every visitor would share the ingress's address for the sign-in rate limit. ASP.NET Core takes only the last address in `X-Forwarded-For`, the one the ingress adds, so a client cannot dodge the limit by sending its own. CI starts the image the same way and checks the cookie is Secure behind HTTPS and not otherwise.
+
 ## Template
 
 ```markdown
