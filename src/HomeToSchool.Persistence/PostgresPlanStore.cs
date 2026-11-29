@@ -61,6 +61,41 @@ public sealed class PostgresPlanStore(PlanDbContext db) : IPlanStore
             RunJson.Deserialize<PlanResult>(row.ResultJson));
     }
 
+    // The database removes a run's stop marks with it (see the stop_ticks script).
     public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.Runs.Where(r => r.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
+
+    public async Task<IReadOnlyList<StopTick>> GetTicksAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        return await db.Ticks
+            .AsNoTracking()
+            .Where(t => t.RunId == runId)
+            .OrderBy(t => t.RouteNumber)
+            .ThenBy(t => t.StopIndex)
+            .Select(t => new StopTick(t.RouteNumber, t.StopIndex, t.DoneAtUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task SetTickAsync(Guid runId, int routeNumber, int stopIndex, bool done, CancellationToken cancellationToken = default)
+    {
+        if (!done)
+        {
+            await db.Ticks
+                .Where(t => t.RunId == runId && t.RouteNumber == routeNumber && t.StopIndex == stopIndex)
+                .ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
+
+        // One statement, so marking a stop twice, or from two phones at once, cannot fail and
+        // never moves the time it was first marked. A run deleted a moment ago is simply not marked.
+        var now = DateTime.UtcNow;
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO stop_ticks ("RunId", "RouteNumber", "StopIndex", "DoneAtUtc")
+            SELECT {runId}, {routeNumber}, {stopIndex}, {now}
+            WHERE EXISTS (SELECT 1 FROM plan_runs WHERE "Id" = {runId})
+            ON CONFLICT DO NOTHING
+            """,
+            cancellationToken);
+    }
 }

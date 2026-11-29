@@ -43,9 +43,15 @@ Without a date, every pupil is planned, whatever their travel days. A weekend da
 
 ### The driver's run sheet
 
-A plan is only useful once it reaches the person driving it. Every route of a saved run has a run sheet with an address of its own, made to be opened on a phone: when to leave, each stop in order with its time, who gets on and what they need (a wheelchair space, the passenger assistant, to travel alone), who gets off at each school and when it starts. The driver ticks stops off as they go, and the ticks stay on that phone through a reload.
+A plan is only useful once it reaches the person driving it. Every route of a saved run has a run sheet with an address of its own, made to be opened on a phone: when to leave, each stop in order with its time, who gets on and what they need (a wheelchair space, the passenger assistant, to travel alone), who gets off at each school and when it starts. The driver marks each stop as done as they go. The marks are kept by the API, so they are still there after a reload and the office can see them.
 
 If the plan was made without real road times, the sheet says its times are estimates.
+
+### The progress board
+
+Each saved run has a progress board for the office: every route, how many of its stops are done, whether it has not started, is on the road or has finished, and the next stop with its planned time. It reads the marks drivers make on their run sheets and asks again every few seconds, so a stop marked on a phone shows on the board without anyone refreshing it.
+
+The board reports what drivers have marked against what was planned. Nothing in it knows where a vehicle is, so it never says a route is late.
 
 ### Fleet compliance
 
@@ -115,7 +121,7 @@ The first command downloads the West Midlands extract from [Geofabrik](https://d
 docker compose -f docker-compose.yml -f docker-compose.db.yml up --build
 ```
 
-This adds PostgreSQL, and the planner creates its one table on first start. Without it, saved runs are kept in memory and are gone when the app stops. `GET /api/info` says which store is in use.
+This adds PostgreSQL. When the app starts it brings the database up to date by running the numbered SQL scripts in `src/HomeToSchool.Persistence/Migrations` that have not been run yet, and records each one, so the same image works on an empty database and on one from an earlier version. Without it, saved runs are kept in memory and are gone when the app stops. `GET /api/info` says which store is in use.
 
 To use a database of your own, set the `ConnectionStrings__Database` environment variable to a PostgreSQL connection string. The credentials in `docker-compose.db.yml` are for your own machine only.
 
@@ -147,7 +153,9 @@ cd web && npm test                            # the web app's date and attendanc
 | POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |
 | GET | `/api/runs?limit=50` | Saved runs, most recent first, with headline figures only. |
 | GET | `/api/runs/{id}` | One saved run in full: the scenario, the options and the result. |
-| DELETE | `/api/runs/{id}` | Removes a saved run. |
+| DELETE | `/api/runs/{id}` | Removes a saved run, and the stops marked as done on it. |
+| GET | `/api/runs/{id}/progress` | How far each route of a saved run has got: stops done, status and the next stop. |
+| PUT | `/api/runs/{id}/routes/{route}/stops/{stop}` | Body: `{ "done": true }`. Marks a stop as done, or as not done after all. Stops count from 0 at the depot. |
 | GET | `/api/info` | Which travel-time source and which store for saved runs are in use. |
 | GET | `/healthz` | Health check. |
 
@@ -166,7 +174,8 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Requests are synchronous.** A plan is computed while the request waits.
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
 - **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
-- **A run sheet is a link, not a message.** Nothing sends it to a driver, the ticks are kept on the driver's phone and are not seen by the office, and a sheet does not change if the day is planned again under a new name.
+- **A run sheet is a link, not a message.** Nothing sends it to a driver, and a sheet does not change if the day is planned again under a new name. A mark needs a signal: there is no queue for marks made while offline.
+- **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late, and anyone with a run sheet's link can mark its stops.
 - **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
 - **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
 - **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
@@ -177,10 +186,10 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Sign-in, so saved runs belong to someone.
 - Compare two saved runs side by side.
 - Term dates and closure days.
-- Send a run sheet to its driver, and show the office each route's progress as stops are ticked off.
+- Send a run sheet to its driver, and let marks made without a signal go through when it returns.
+- Real vehicle positions, so the board can say when a route is running late.
 - Keep a pupil on the same vehicle and crew through the week where the rules allow.
 - Show what changed between two plans for the same day, for example after a pupil is marked away.
-- Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.
 - OpenAPI description and contract tests.

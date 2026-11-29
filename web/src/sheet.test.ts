@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlannedRoute, Pupil, SavedRun } from './api'
-import { buildRunSheet, readSheetLink, sheetLink } from './sheet'
+import { boardLink, buildRunSheet, readBoardLink, readSheetLink, sheetLink } from './sheet'
 
 const runId = '3f2b8c1e-5a47-4d09-9e6b-0c1d2e3f4a5b'
 const home = { latitude: 52.49, longitude: -1.89 }
@@ -126,5 +126,20 @@ describe('a run sheet link', () => {
     for (const hash of ['', '#', '#/sheet', `#/sheet/${runId}`, `#/sheet/${runId}/0`, `#/sheet/${runId}/x`, '#/sheet/not-a-run/1', `#/other/${runId}/1`, `#/sheet/${runId}/1/extra`]) {
       expect(readSheetLink(hash)).toBeNull()
     }
+  })
+})
+
+describe('a progress board link', () => {
+  it('reads back what it was made from', () => {
+    expect(boardLink(runId)).toBe(`#/board/${runId}`)
+    expect(readBoardLink(boardLink(runId))).toEqual({ runId })
+    expect(readBoardLink(boardLink(runId.toUpperCase()))).toEqual({ runId })
+  })
+
+  it('is not read out of anything else, a run sheet link included', () => {
+    for (const hash of ['', '#/board', '#/board/not-a-run', `#/board/${runId}/1`, sheetLink(runId, 1)]) {
+      expect(readBoardLink(hash)).toBeNull()
+    }
+    expect(readSheetLink(boardLink(runId))).toBeNull()
   })
 })

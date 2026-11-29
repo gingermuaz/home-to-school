@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchRun, type SavedRun } from '../api'
+import { fetchProgress, fetchRun, setStopDone, type SavedRun } from '../api'
 import { formatLongDay } from '../dates'
 import { plural } from '../format'
 import { buildRunSheet } from '../sheet'
@@ -14,27 +14,41 @@ interface Props {
 /**
  * One route of a saved run, set out for the driver: where to be and when, who gets on and
  * what they need. It is made for a phone, and opens from a link, so it has no planner around it.
+ * Marking a stop as done tells the office, which sees it on the progress board.
  */
 export default function RunSheet({ runId, routeNumber, onBack }: Props) {
-  const storageKey = `run-sheet:${runId}:${routeNumber}`
   const [run, setRun] = useState<SavedRun | null>(null)
+  const [done, setDone] = useState<number[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<number[]>(() => readTicks(storageKey))
+  const [notSaved, setNotSaved] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchRun(runId, controller.signal)
-      .then(setRun)
+    Promise.all([fetchRun(runId, controller.signal), fetchProgress(runId, controller.signal)])
+      .then(([saved, progress]) => {
+        setRun(saved)
+        setDone(progress.routes.find((route) => route.number === routeNumber)?.doneStops ?? [])
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(describe(cause))
       })
     return () => controller.abort()
-  }, [runId])
+  }, [runId, routeNumber])
 
-  function toggle(index: number) {
-    const next = done.includes(index) ? done.filter((item) => item !== index) : [...done, index]
-    setDone(next)
-    writeTicks(storageKey, next)
+  /** Shows the change at once, tells the office, and puts it back if the office could not be told. */
+  async function toggle(index: number) {
+    const wasDone = done.includes(index)
+    const withIt = (stops: number[]) => (stops.includes(index) ? stops : [...stops, index])
+    const withoutIt = (stops: number[]) => stops.filter((stop) => stop !== index)
+
+    setDone(wasDone ? withoutIt : withIt)
+    setNotSaved(false)
+    try {
+      await setStopDone(runId, routeNumber, index, !wasDone)
+    } catch {
+      setDone(wasDone ? withIt : withoutIt)
+      setNotSaved(true)
+    }
   }
 
   const sheet = run ? buildRunSheet(run, routeNumber) : null
@@ -89,6 +103,11 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
         <p className="sheet-progress" role="status">
           {done.length} of {sheet.stops.length} stops done
         </p>
+        {notSaved && (
+          <p className="alert" role="alert">
+            That did not reach the office, so it has been put back. Check your signal and try again.
+          </p>
+        )}
       </section>
 
       <ol className="sheet-stops">
@@ -111,7 +130,7 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
                 type="checkbox"
                 checked={done.includes(index)}
                 aria-label={`${stop.title}, ${stop.time}: done`}
-                onChange={() => toggle(index)}
+                onChange={() => void toggle(index)}
               />
               <span aria-hidden="true">Done</span>
             </label>
@@ -120,31 +139,11 @@ export default function RunSheet({ runId, routeNumber, onBack }: Props) {
       </ol>
 
       <p className="sheet-foot">
-        From the saved run “{sheet.runName}”.{' '}
+        From the saved run “{sheet.runName}”. The office sees each stop you mark as done.{' '}
         <button type="button" className="link" onClick={onBack}>
           Go to the planner
         </button>
       </p>
     </div>
   )
-}
-
-// Ticks are kept on the phone they were made on, so a reload does not lose the driver's place.
-// Storage can be missing or full, and a run sheet must still open, so every use is guarded.
-
-function readTicks(key: string): number[] {
-  try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]')
-    return Array.isArray(stored) ? stored.filter((item): item is number => Number.isInteger(item)) : []
-  } catch {
-    return []
-  }
-}
-
-function writeTicks(key: string, ticks: number[]) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(ticks))
-  } catch {
-    // The ticks still work for as long as the page is open.
-  }
 }

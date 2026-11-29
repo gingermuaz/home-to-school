@@ -152,6 +152,35 @@ export interface ApiInfo {
   runStore: string
 }
 
+export type RouteStatus = 'NotStarted' | 'OnTheRoad' | 'Finished'
+
+/** How far one route has got, going by the stops its driver has marked as done. */
+export interface RouteProgress {
+  number: number
+  vehicleId: string
+  vehicleType: string
+  hasPassengerAssistant: boolean
+  pupils: number
+  stops: number
+  stopsDone: number
+  /** Places on the route of the stops marked as done, counting from 0 at the depot. */
+  doneStops: number[]
+  status: RouteStatus
+  /** The earliest stop still to do, with the time the plan has the vehicle there. */
+  next: { stopIndex: number; plannedTime: string; label: string } | null
+  lastDoneAtUtc: string | null
+}
+
+export interface RunProgress {
+  runId: string
+  name: string
+  serviceDate: string | null
+  routes: RouteProgress[]
+  routesNotStarted: number
+  routesOnTheRoad: number
+  routesFinished: number
+}
+
 /** Turns an API error response into one readable message. */
 async function failure(response: Response): Promise<Error> {
   try {
@@ -220,4 +249,21 @@ export async function fetchInfo(signal?: AbortSignal): Promise<ApiInfo> {
   const response = await fetch('/api/info', { signal })
   if (!response.ok) throw await failure(response)
   return response.json()
+}
+
+export async function fetchProgress(runId: string, signal?: AbortSignal): Promise<RunProgress> {
+  const response = await fetch(`/api/runs/${runId}/progress`, { signal })
+  if (response.status === 404) throw new Error('That run is no longer saved. It may have been deleted.')
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
+/** Marks a stop on a route as done, or as not done after all. */
+export async function setStopDone(runId: string, routeNumber: number, stopIndex: number, done: boolean): Promise<void> {
+  const response = await fetch(`/api/runs/${runId}/routes/${routeNumber}/stops/${stopIndex}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ done }),
+  })
+  if (!response.ok) throw await failure(response)
 }

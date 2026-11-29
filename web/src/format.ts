@@ -21,6 +21,11 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
 /** "2026-11-29T04:10:00Z" becomes "29 Nov 2026, 04:10", in the reader's own time zone. */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+/** A moment as a time of day on the reader's own clock: "07:16:33". */
+export const formatClock = (moment: Date) => clock.format(moment)
+
 /** Large sums in words a person would say: £529,654 becomes "£530,000". */
 export function formatRoundPounds(value: number): string {
   const step = Math.abs(value) >= 100_000 ? 10_000 : 1_000

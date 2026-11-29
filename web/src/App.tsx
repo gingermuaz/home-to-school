@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { SavedRun } from './api'
 import ComplianceDashboard from './components/ComplianceDashboard'
+import DispatchBoard from './components/DispatchBoard'
 import PlannerView from './components/PlannerView'
 import RunSheet from './components/RunSheet'
 import SavedRuns from './components/SavedRuns'
-import { readSheetLink } from './sheet'
+import { readBoardLink, readSheetLink } from './sheet'
 import { usePlanner } from './usePlanner'
 
 type View = 'planner' | 'runs' | 'compliance'
@@ -20,28 +21,43 @@ export default function App() {
   // Held here, above the views, so a plan is still there after a look at another tab.
   const planner = usePlanner()
 
-  // A driver's run sheet has an address of its own, so it can be sent as a link and opened on a phone.
-  const [sheet, setSheet] = useState(() => readSheetLink(window.location.hash))
+  // A driver's run sheet and a run's progress board have addresses of their own, kept in
+  // the page's hash, so each can be sent as a link and comes back after a reload.
+  const [hash, setHash] = useState(() => window.location.hash)
+  const sheet = readSheetLink(hash)
+  const board = readBoardLink(hash)
 
   useEffect(() => {
-    const onHashChange = () => setSheet(readSheetLink(window.location.hash))
+    const onHashChange = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  /** Goes back to the tabs, with a clean address. */
+  function leaveLink() {
+    if (window.location.hash) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search)
+    }
+    setHash('')
+  }
+
+  function show(next: View) {
+    leaveLink()
+    setView(next)
+  }
+
   function openRun(run: SavedRun) {
     planner.showRun(run)
-    setView('planner')
+    show('planner')
   }
 
-  function leaveSheet() {
-    window.history.pushState(null, '', window.location.pathname + window.location.search)
-    setSheet(null)
-  }
-
+  // The run sheet stands alone: it is for a driver's phone, not for the office.
   if (sheet) {
-    return <RunSheet key={`${sheet.runId}/${sheet.routeNumber}`} runId={sheet.runId} routeNumber={sheet.routeNumber} onBack={leaveSheet} />
+    return <RunSheet key={`${sheet.runId}/${sheet.routeNumber}`} runId={sheet.runId} routeNumber={sheet.routeNumber} onBack={leaveLink} />
   }
+
+  // A progress board belongs with the saved runs it is reached from.
+  const active: View = board ? 'runs' : view
 
   return (
     <div className="shell">
@@ -53,9 +69,9 @@ export default function App() {
               key={item.id}
               type="button"
               role="tab"
-              aria-selected={view === item.id}
-              className={view === item.id ? 'tab active' : 'tab'}
-              onClick={() => setView(item.id)}
+              aria-selected={active === item.id}
+              className={active === item.id ? 'tab active' : 'tab'}
+              onClick={() => show(item.id)}
             >
               {item.label}
             </button>
@@ -63,9 +79,10 @@ export default function App() {
         </div>
       </nav>
 
-      {view === 'planner' && <PlannerView planner={planner} onShowRuns={() => setView('runs')} />}
-      {view === 'runs' && <SavedRuns onOpen={openRun} onGoToPlanner={() => setView('planner')} />}
-      {view === 'compliance' && <ComplianceDashboard />}
+      {board && <DispatchBoard key={board.runId} runId={board.runId} />}
+      {!board && view === 'planner' && <PlannerView planner={planner} onShowRuns={() => show('runs')} />}
+      {!board && view === 'runs' && <SavedRuns onOpen={openRun} onGoToPlanner={() => show('planner')} />}
+      {!board && view === 'compliance' && <ComplianceDashboard />}
     </div>
   )
 }

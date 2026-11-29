@@ -66,7 +66,7 @@ Each entry below is a choice made while building version 0.1, with the short rea
 20. **A saved run is one row: headline figures in columns, the rest as JSON.**
     A run is written once and read back whole, so it does not need a table per route and stop. The figures a list shows have their own columns, so listing runs never opens the JSON. The cost is that the database cannot answer questions about individual routes or pupils. Move to proper tables when something needs that.
 
-21. **The database schema is created on first start, with no migrations yet.**
+21. **The database schema is created on first start, with no migrations yet.** *Superseded by 35.*
     `EnsureCreated` is enough for one table that has never changed, and avoids carrying migration files nobody has needed. It cannot alter an existing table, so the first change to the shape of a saved run has to bring migrations in with it.
 
 22. **Entity Framework stays in its own project.**
@@ -102,8 +102,20 @@ Each entry below is a choice made while building version 0.1, with the short rea
 32. **A run sheet has no links to a maps app.**
     A "directions" link on each stop would be useful to a driver, and it would hand a child's home location to whoever runs the maps service every time it was pressed. With made-up data that harms nobody, but it is the wrong habit to build in. It needs a data-protection decision first, not a line of code.
 
-33. **Ticks on a run sheet stay on the phone.**
+33. **Ticks on a run sheet stay on the phone.** *Superseded by 34: marks are now kept by the API.*
     They are kept in the browser's own storage, so a reload does not lose the driver's place and nothing has to be signed in to. The office cannot see them. Sharing progress needs accounts and somewhere to keep it, which is the dispatch work still to come.
+
+34. **A stop marked as done is one row, kept by the API.**
+    Marks moved from the driver's phone to the server so the office can see them. Each mark is a row keyed by run, route and stop, and taking a mark back deletes the row. Marking is one `INSERT ... ON CONFLICT DO NOTHING`, so a second tap, or two phones at once, cannot fail and never moves the time a stop was first marked. Deleting a run removes its marks through the foreign key.
+
+35. **The database is changed by numbered SQL scripts that the app runs at start-up.**
+    The first change to the schema needed migrations, as decision 21 said it would. The scripts are plain SQL, embedded in the Persistence assembly and run in order by `SchemaMigrator`: each once, each in a transaction with the record that it ran, behind an advisory lock so two copies of the app starting together cannot both run them. Entity Framework's own migrations were the other choice. Their generated files have to be made by tooling and kept in step with a model snapshot, where a SQL script says exactly what will happen to the database and can be read in a review. The cost is that `PlanDbContext` and the scripts are kept in step by hand. The first script creates the runs table only if it is missing, which is how a database made before migrations existed is taken on. CI proves both paths against a real PostgreSQL: an empty database, and one made the old way.
+
+36. **The progress board asks again every few seconds.**
+    A board that updates as stops are marked could be pushed to over a websocket. Polling one small endpoint every five seconds is a few lines, survives restarts and proxies without thought, and is fast enough for a school run. Push becomes worth it with many boards open or with vehicle positions arriving every second.
+
+37. **Progress never says a route is late.**
+    The board sets what drivers have marked against the times that were planned and stops there. Telling early from late needs to know where the vehicle is and when the mark was really made, and a mark is only someone tapping a phone. Claiming more would be the same mistake as quoting the worst-case saving as a real one.
 
 ## Template
 

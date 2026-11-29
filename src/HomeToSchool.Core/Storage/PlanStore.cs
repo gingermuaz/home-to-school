@@ -54,7 +54,17 @@ public interface IPlanStore
 
     Task<SavedRun?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Deleting a run also removes the stops marked as done on it.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The stops marked as done on a run's routes. Empty if there are none, or no such run.</summary>
+    Task<IReadOnlyList<StopTick>> GetTicksAsync(Guid runId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks a stop as done, or as not done after all. Doing either twice changes nothing.
+    /// The caller checks first that the run has that route and stop (see <see cref="RunProgress.HasStop"/>).
+    /// </summary>
+    Task SetTickAsync(Guid runId, int routeNumber, int stopIndex, bool done, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared rules for a run's name, so every store treats it the same way.</summary>

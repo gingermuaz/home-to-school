@@ -174,6 +174,27 @@ api.MapGet("/runs/{id:guid}", async (Guid id, IPlanStore store, CancellationToke
 api.MapDelete("/runs/{id:guid}", async (Guid id, IPlanStore store, CancellationToken cancellationToken) =>
     await store.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
+// Progress: drivers mark stops as done on their run sheets, and the office reads how far every route has got.
+api.MapGet("/runs/{id:guid}/progress", async (Guid id, IPlanStore store, CancellationToken cancellationToken) =>
+{
+    var run = await store.GetAsync(id, cancellationToken);
+    return run is null
+        ? Results.NotFound()
+        : Results.Ok(RunProgress.For(run, await store.GetTicksAsync(id, cancellationToken)));
+});
+
+api.MapPut("/runs/{id:guid}/routes/{route:int}/stops/{stop:int}", async (Guid id, int route, int stop, StopDoneRequest request, IPlanStore store, CancellationToken cancellationToken) =>
+{
+    var run = await store.GetAsync(id, cancellationToken);
+    if (run is null || !RunProgress.HasStop(run, route, stop))
+    {
+        return Results.NotFound();
+    }
+
+    await store.SetTickAsync(id, route, stop, request.Done, cancellationToken);
+    return Results.NoContent();
+});
+
 // An unknown API path is a 404, not the web app's page.
 api.MapFallback(() => Results.NotFound());
 

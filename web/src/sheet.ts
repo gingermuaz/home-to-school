@@ -92,8 +92,19 @@ export function buildRunSheet(run: SavedRun, routeNumber: number): RunSheet | nu
 /** The address of a run sheet inside the web app. A driver can be sent it as a link. */
 export const sheetLink = (runId: string, routeNumber: number) => `#/sheet/${runId}/${routeNumber}`
 
+const runIdPattern = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+
+/** The address of a saved run's progress board inside the web app. */
+export const boardLink = (runId: string) => `#/board/${runId}`
+
+/** Reads a progress board's address back out of the page's hash, or null if the hash is something else. */
+export function readBoardLink(hash: string): { runId: string } | null {
+  const match = new RegExp(`^#/board/(${runIdPattern})$`, 'i').exec(hash)
+  return match ? { runId: match[1].toLowerCase() } : null
+}
+
 /** Reads a run sheet's address back out of the page's hash, or null if the hash is something else. */
 export function readSheetLink(hash: string): { runId: string; routeNumber: number } | null {
-  const match = /^#\/sheet\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/([1-9]\d{0,2})$/i.exec(hash)
+  const match = new RegExp(`^#/sheet/(${runIdPattern})/([1-9]\\d{0,2})$`, 'i').exec(hash)
   return match ? { runId: match[1].toLowerCase(), routeNumber: Number(match[2]) } : null
 }
