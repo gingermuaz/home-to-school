@@ -206,7 +206,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late.
 - **One account for the whole office.** Everyone in the office shares one sign-in, so nothing records who did what, and there are no roles within the office.
 - **A driver's link is a key.** Whoever holds it can open that route's run sheet and mark its stops until it expires, ten days after it was made. A link cannot be cancelled on its own: deleting the run cancels all of its links.
-- **Restarting the app signs the office out.** The key that seals sign-in cookies is made afresh each time the app starts, and is not shared between copies of the app. Drivers' links are not affected.
+- **Replacing the app's container signs the office out.** The key that seals sign-in cookies is kept inside the container, so it survives a restart but not a new deployment, and it is not shared between copies of the app. Drivers' links are kept in the database and are not affected.
 - **It expects HTTPS in front of it.** The app itself speaks plain HTTP, as is usual behind a proxy. Signing in over plain HTTP sends the password in the clear, which is fine on your own machine and nowhere else.
 - **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
 - **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
@@ -215,7 +215,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 
 - Import a council's current routes and compare against those instead of the worst-case baseline.
 - An account for each person, through the council's own sign-in (OpenID Connect), with a record of who did what.
-- Cancel one driver's link, and keep the office signed in across a restart.
+- Cancel one driver's link, and keep the office signed in across a new deployment and across copies of the app.
 - Compare two saved runs side by side.
 - Term dates and closure days.
 - Send a run sheet to its driver, and let marks made without a signal go through when it returns.

@@ -219,12 +219,12 @@ jobs:
           docker restart app-db
           wait_for_app
 
-          # Restarting ran no script a second time. The driver's link still works, because it
-          # is kept in the database. The office has to sign in again, because its cookie was
-          # sealed with a key the old process took with it.
+          # Restarting ran no script a second time, and the driver's link still works, because
+          # it is kept in the database. The office signs in again here whether or not its cookie
+          # outlived the restart: that depends on where the container keeps its cookie key, and
+          # this check should not.
           test "$(ask_db "SELECT count(*) FROM schema_migrations")" = "3"
           curl --silent --fail "$sheet" | jq --exit-status '.stops[0].done == true and .stops[1].done == false'
-          test "$(status_of "${office[@]}" http://localhost:8081/api/runs)" = "401"
           sign_in
 
           curl --silent --fail "${office[@]}" "http://localhost:8081/api/runs/$id/progress" --output progress.json
