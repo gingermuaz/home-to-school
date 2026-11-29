@@ -61,6 +61,12 @@ public sealed record Vehicle(
     decimal DailyFixedCost,
     decimal CostPerKm)
 {
+    /// <summary>
+    /// The call sign that links this vehicle to a driver and to the bookings it runs.
+    /// Empty when drivers and call signs are not being used.
+    /// </summary>
+    public string CallSign { get; init; } = "";
+
     public bool CanCarry(Pupil pupil) =>
         (pupil.UsesWheelchair ? WheelchairSpaces >= 1 : Seats >= 1)
         && (!pupil.NeedsPassengerAssistant || HasPassengerAssistant);
@@ -78,4 +84,11 @@ public sealed record Scenario(
     Depot Depot,
     IReadOnlyList<School> Schools,
     IReadOnlyList<Pupil> Pupils,
-    IReadOnlyList<Vehicle> Fleet);
+    IReadOnlyList<Vehicle> Fleet)
+{
+    /// <summary>
+    /// The drivers, each on a call sign. Empty means drivers are not being modelled, and
+    /// then any vehicle may be used; otherwise a vehicle needs a driver on its call sign.
+    /// </summary>
+    public IReadOnlyList<Driver> Drivers { get; init; } = [];
+}

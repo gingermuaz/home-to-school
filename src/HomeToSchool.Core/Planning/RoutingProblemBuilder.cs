@@ -48,10 +48,13 @@ public static class RoutingProblemBuilder
         var exclusive = new long[nodeCount];
         var requests = new RideRequest[requestCount];
 
-        // When a service date is given, a vehicle whose recorded compliance has lapsed
-        // on that date is kept out of planning. PlanValidator checks this independently.
-        bool IsUsableOnServiceDate(Vehicle vehicle) =>
+        // Two reasons a vehicle is kept out of planning, each checked independently by PlanValidator:
+        // its own compliance has lapsed on the service date, or no compliant driver is on its call sign.
+        bool VehicleCompliant(Vehicle vehicle) =>
             options.ServiceDate is not DateOnly date || ComplianceEvaluator.IsUsableOn(vehicle, date);
+
+        bool IsAvailable(Vehicle vehicle) =>
+            VehicleCompliant(vehicle) && Dispatch.IsDispatchable(scenario, vehicle, options.ServiceDate);
 
         if (options.ServiceDate is DateOnly serviceDate)
         {
@@ -59,6 +62,16 @@ public static class RoutingProblemBuilder
             if (blocked > 0)
             {
                 warnings?.Add($"{blocked} vehicle(s) are out of compliance on {serviceDate:d MMMM yyyy} and were left out of planning.");
+            }
+        }
+
+        if (Dispatch.UsesDrivers(scenario))
+        {
+            // Count only vehicles that are themselves fine but have no driver to take them out.
+            var noDriver = scenario.Fleet.Count(v => VehicleCompliant(v) && !Dispatch.IsDispatchable(scenario, v, options.ServiceDate));
+            if (noDriver > 0)
+            {
+                warnings?.Add($"{noDriver} vehicle(s) had no available driver on their call sign and were left out of planning.");
             }
         }
 
@@ -102,7 +115,7 @@ public static class RoutingProblemBuilder
             }
 
             var allowed = Enumerable.Range(0, scenario.Fleet.Count)
-                .Where(v => scenario.Fleet[v].CanCarry(pupil) && IsUsableOnServiceDate(scenario.Fleet[v]))
+                .Where(v => scenario.Fleet[v].CanCarry(pupil) && IsAvailable(scenario.Fleet[v]))
                 .ToArray();
             requests[request] = new RideRequest(
                 pickup,

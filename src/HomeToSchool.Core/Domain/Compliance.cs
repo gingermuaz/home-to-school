@@ -15,13 +15,16 @@ public enum ComplianceKind
     DriverLicence,
     DriverDbs,
     PassengerAssistantDbs,
+    DriverBadge,
+    DriverSchoolBadge,
 }
 
-/// <summary>Where a check sits: on the vehicle, or on a member of its crew.</summary>
+/// <summary>Where a check sits: on the vehicle, on its crew, or on the named driver.</summary>
 public enum ComplianceSubject
 {
     Vehicle,
     Crew,
+    Driver,
 }
 
 /// <summary>One recorded check, with the date it lapses.</summary>
@@ -42,6 +45,9 @@ public static class ComplianceKinds
         [ComplianceKind.DriverLicence] = new("Driver licence", ComplianceSubject.Crew, _ => true),
         [ComplianceKind.DriverDbs] = new("Driver DBS", ComplianceSubject.Crew, _ => true),
         [ComplianceKind.PassengerAssistantDbs] = new("Passenger assistant DBS", ComplianceSubject.Crew, v => v.HasPassengerAssistant),
+        // Driver checks live on the Driver, not the vehicle, so they never apply to a vehicle.
+        [ComplianceKind.DriverBadge] = new("Driver badge", ComplianceSubject.Driver, _ => false),
+        [ComplianceKind.DriverSchoolBadge] = new("School badge", ComplianceSubject.Driver, _ => false),
     };
 
     public static readonly IReadOnlyList<ComplianceKind> All = Enum.GetValues<ComplianceKind>();
@@ -55,4 +61,7 @@ public static class ComplianceKinds
 
     /// <summary>The checks a given vehicle and its crew are expected to hold.</summary>
     public static IEnumerable<ComplianceKind> RequiredFor(Vehicle vehicle) => All.Where(kind => AppliesTo(kind, vehicle));
+
+    /// <summary>The checks a driver is expected to hold.</summary>
+    public static IReadOnlyList<ComplianceKind> RequiredForDriver() => All.Where(kind => Subject(kind) == ComplianceSubject.Driver).ToList();
 }

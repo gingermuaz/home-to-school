@@ -34,6 +34,7 @@ public static class PlanBuilder
         PlanningOptions options)
     {
         var vehicle = scenario.Fleet[solved.Vehicle];
+        var driver = Dispatch.DriverFor(scenario, vehicle);
         var stops = new List<RouteStop>();
         var rides = new List<PupilRide>();
         var pickupTimes = new Dictionary<int, long>();
@@ -90,7 +91,12 @@ public static class PlanBuilder
             rides,
             Math.Round(metres / 1000.0, 2),
             CeilingMinutes(duration),
-            DailyCost(vehicle, metres, options));
+            DailyCost(vehicle, metres, options))
+        {
+            CallSign = vehicle.CallSign,
+            DriverId = driver?.Id,
+            DriverName = driver?.Name,
+        };
     }
 
     /// <summary>Consecutive visits to the same place (several pupils alighting at one school) become one stop.</summary>

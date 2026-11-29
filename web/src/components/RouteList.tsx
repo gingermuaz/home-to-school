@@ -38,6 +38,11 @@ export default function RouteList({ scenario, result, savedRunId, selectedRoute,
                     {route.vehicleType}
                     {route.hasPassengerAssistant ? ' with assistant' : ''}
                   </span>
+                  {route.driverName && (
+                    <span className="route-driver">
+                      {route.driverName} · call sign {route.callSign}
+                    </span>
+                  )}
                 </span>
                 <span className="route-figures">
                   <strong>{plural(route.rides.length, 'pupil')}</strong>

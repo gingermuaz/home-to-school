@@ -1413,6 +1413,12 @@ a.button {
   min-width: 0;
 }
 
+.route-driver,
+.board-driver {
+  font-weight: 650;
+  color: var(--ink);
+}
+
 .board-name span,
 .board-next span {
   color: var(--ink-soft);

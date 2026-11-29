@@ -14,8 +14,14 @@ public static class ComplianceEvaluator
     public const int DefaultWarnWithinDays = 30;
 
     /// <summary>True unless a recorded check has lapsed on or before <paramref name="asOf"/>.</summary>
-    public static bool IsUsableOn(Vehicle vehicle, DateOnly asOf) =>
-        vehicle.Compliance.All(check => check.ExpiresOn >= asOf);
+    public static bool IsUsableOn(IReadOnlyList<ComplianceCheck> checks, DateOnly asOf) =>
+        checks.All(check => check.ExpiresOn >= asOf);
+
+    /// <summary>True unless one of the vehicle's recorded checks has lapsed on or before <paramref name="asOf"/>.</summary>
+    public static bool IsUsableOn(Vehicle vehicle, DateOnly asOf) => IsUsableOn(vehicle.Compliance, asOf);
+
+    /// <summary>True unless one of the driver's recorded checks has lapsed on or before <paramref name="asOf"/>.</summary>
+    public static bool IsUsableOn(Driver driver, DateOnly asOf) => IsUsableOn(driver.Compliance, asOf);
 
     public static VehicleComplianceReport Evaluate(Vehicle vehicle, DateOnly asOf, int warnWithinDays = DefaultWarnWithinDays)
     {
