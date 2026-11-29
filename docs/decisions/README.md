@@ -96,6 +96,15 @@ Each entry below is a choice made while building version 0.1, with the short rea
 30. **A week is planned as five requests from the browser, and each day keeps its own plan.**
     Planning a week asks the API for one day at a time and keeps the results by date. Each day shows as soon as it is ready, a slow week never ties up one long request, and the API stays as it was: one plan for one day. Looking at another day shows that day's plan if it has one, and marking a pupil away drops only the plan for that date. The cost is that the days know nothing of each other, so a pupil is not kept on the same vehicle through the week.
 
+31. **A run sheet is a link to one route of a saved run.**
+    The web app has no router, so a run sheet's address lives in the page's hash (`#/sheet/{run}/{route}`) and the app shows the sheet alone when it sees one. It is built in the browser from the saved run the API already serves, so there is no new endpoint and the sheet can never disagree with the saved plan. Only a saved run has sheets, because only a saved run has an address that still means something tomorrow.
+
+32. **A run sheet has no links to a maps app.**
+    A "directions" link on each stop would be useful to a driver, and it would hand a child's home location to whoever runs the maps service every time it was pressed. With made-up data that harms nobody, but it is the wrong habit to build in. It needs a data-protection decision first, not a line of code.
+
+33. **Ticks on a run sheet stay on the phone.**
+    They are kept in the browser's own storage, so a reload does not lose the driver's place and nothing has to be signed in to. The office cannot see them. Sharing progress needs accounts and somewhere to keep it, which is the dispatch work still to come.
+
 ## Template
 
 ```markdown

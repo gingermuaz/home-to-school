@@ -67,7 +67,13 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
         {result && scenario && result.summary.pupils > 0 && (
           <>
             <Comparison result={result} />
-            <RouteList scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
+            <RouteList
+              scenario={scenario}
+              result={result}
+              savedRunId={saved?.id ?? null}
+              selectedRoute={selectedRoute}
+              onSelect={setSelectedRoute}
+            />
           </>
         )}
 

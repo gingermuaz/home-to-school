@@ -13,7 +13,7 @@ cd web
 npm install
 npm run dev        # http://localhost:5173, proxies /api to :5080
 npm run lint
-npm test           # Vitest, for the date and attendance logic
+npm test           # Vitest, for the web app's own logic (dates, week totals, run sheets)
 npm run build      # writes to src/HomeToSchool.Api/wwwroot
 
 docker compose up --build                         # http://localhost:8080
@@ -43,6 +43,7 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - With `PlanningOptions.ServiceDate` set, only pupils due to travel that day (`Pupil.TravelsOn`) are planned. This is a planning rule like any other: builder and validator, with both kinds of test (`TravelDayTests`).
 - A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
 - In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.
+- In `web/`, a driver's run sheet is built by `sheet.ts` from a saved run and shown by `RunSheet` when the page's hash is a run sheet link. Keep it free of links to outside services: a stop is a child's home.
 - In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
 
 ## Things that are easy to get wrong
