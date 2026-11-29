@@ -1244,3 +1244,125 @@ ul {
     gap: 0.25rem;
   }
 }
+
+/* Driver's run sheet: one route, read on a phone held at arm's length. */
+
+.sheet {
+  max-width: 36rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  font-size: var(--step-0);
+}
+
+.sheet .masthead p {
+  max-width: none;
+}
+
+.sheet-summary {
+  font-size: var(--step-1);
+  line-height: 1.35;
+}
+
+.sheet .caveat {
+  margin-top: 0.625rem;
+}
+
+.sheet-progress {
+  margin-top: 0.75rem;
+  font-weight: 650;
+}
+
+.sheet-stop {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet-stop time {
+  font-size: var(--step-2);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.sheet-stop-text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.sheet-stop-text strong {
+  font-size: var(--step-1);
+  line-height: 1.25;
+}
+
+.sheet-stop-text span {
+  color: var(--ink-soft);
+}
+
+.needs {
+  margin-top: 0.25rem;
+  font-weight: 650;
+}
+
+/* The tick is big enough to hit with a thumb. */
+.tick {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.tick input {
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: 0;
+  accent-color: var(--go);
+  cursor: pointer;
+}
+
+/* A stop that is done steps back, but stays readable in case it was ticked by mistake. */
+.sheet-stop.done {
+  background: var(--wash);
+}
+
+.sheet-stop.done time,
+.sheet-stop.done .sheet-stop-text strong {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.sheet-foot {
+  padding: 1.25rem 1.5rem 2rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.section .sheet-foot {
+  padding: 1rem 0 0;
+}
+
+.sheet-link {
+  margin-top: 0.75rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+@media print {
+  .tick,
+  .sheet-foot {
+    display: none;
+  }
+
+  .sheet .masthead {
+    background: none;
+    color: var(--ink);
+  }
+
+  .sheet .masthead p {
+    color: var(--ink);
+  }
+}

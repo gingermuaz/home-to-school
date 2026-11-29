@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SavedRun } from './api'
 import ComplianceDashboard from './components/ComplianceDashboard'
 import PlannerView from './components/PlannerView'
+import RunSheet from './components/RunSheet'
 import SavedRuns from './components/SavedRuns'
+import { readSheetLink } from './sheet'
 import { usePlanner } from './usePlanner'
 
 type View = 'planner' | 'runs' | 'compliance'
@@ -18,9 +20,27 @@ export default function App() {
   // Held here, above the views, so a plan is still there after a look at another tab.
   const planner = usePlanner()
 
+  // A driver's run sheet has an address of its own, so it can be sent as a link and opened on a phone.
+  const [sheet, setSheet] = useState(() => readSheetLink(window.location.hash))
+
+  useEffect(() => {
+    const onHashChange = () => setSheet(readSheetLink(window.location.hash))
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
   function openRun(run: SavedRun) {
     planner.showRun(run)
     setView('planner')
+  }
+
+  function leaveSheet() {
+    window.history.pushState(null, '', window.location.pathname + window.location.search)
+    setSheet(null)
+  }
+
+  if (sheet) {
+    return <RunSheet key={`${sheet.runId}/${sheet.routeNumber}`} runId={sheet.runId} routeNumber={sheet.routeNumber} onBack={leaveSheet} />
   }
 
   return (

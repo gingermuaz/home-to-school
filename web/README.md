@@ -27,6 +27,8 @@ This writes the built app to `../src/HomeToSchool.Api/wwwroot`, where the API se
 - `src/dates.ts` has the date helpers, including who is due to travel on a day. `src/dates.test.ts` tests them: `npm test`.
 - `src/usePlanner.ts` holds the planner's state. It sits above the views, so a plan is still there after a look at another tab.
 - `src/components/SavedRuns.tsx` lists saved runs and reopens or deletes them.
+- `src/week.ts` adds up the planned days of a week.
+- `src/sheet.ts` builds a driver's run sheet from a saved run and reads its link; `src/components/RunSheet.tsx` shows it.
 - `src/components/RouteMap.tsx` draws the map. Routes are coloured by vehicle class.
 - `src/components/Comparison.tsx` draws the shared-versus-alone bars.
 - `src/components/RouteList.tsx` lists routes and draws the timetable for the chosen one.

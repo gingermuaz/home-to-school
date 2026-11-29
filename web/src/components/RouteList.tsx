@@ -1,14 +1,17 @@
 import type { PlanResult, PlannedRoute, Scenario } from '../api'
 import { formatNumber, formatPounds, formatTime, plural, vehicleClassLabel, vehicleClassOf } from '../format'
+import { sheetLink } from '../sheet'
 
 interface Props {
   scenario: Scenario
   result: PlanResult
+  /** The saved run this plan belongs to, if it was saved. Only a saved run has run sheets to link to. */
+  savedRunId: string | null
   selectedRoute: number | null
   onSelect: (route: number | null) => void
 }
 
-export default function RouteList({ scenario, result, selectedRoute, onSelect }: Props) {
+export default function RouteList({ scenario, result, savedRunId, selectedRoute, onSelect }: Props) {
   const routes = result.plan.routes
 
   return (
@@ -42,7 +45,7 @@ export default function RouteList({ scenario, result, selectedRoute, onSelect }:
                 </span>
               </button>
 
-              {selected && <Timetable route={route} vehicleClass={vehicleClass} />}
+              {selected && <Timetable route={route} vehicleClass={vehicleClass} savedRunId={savedRunId} />}
             </li>
           )
         })}
@@ -51,7 +54,7 @@ export default function RouteList({ scenario, result, selectedRoute, onSelect }:
   )
 }
 
-function Timetable({ route, vehicleClass }: { route: PlannedRoute; vehicleClass: string }) {
+function Timetable({ route, vehicleClass, savedRunId }: { route: PlannedRoute; vehicleClass: string; savedRunId: string | null }) {
   const longest = Math.max(...route.rides.map((ride) => ride.rideMinutes))
 
   return (
@@ -74,6 +77,15 @@ function Timetable({ route, vehicleClass }: { route: PlannedRoute; vehicleClass:
           </li>
         ))}
       </ol>
+      <p className="sheet-link">
+        {savedRunId ? (
+          <a className="link" href={sheetLink(savedRunId, route.number)}>
+            Driver’s run sheet for route {route.number}
+          </a>
+        ) : (
+          'Save this run to get a run sheet a driver can open on a phone.'
+        )}
+      </p>
     </div>
   )
 }
