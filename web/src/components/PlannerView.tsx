@@ -1,73 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { fetchSampleScenario, requestPlan, type PlanResult, type Scenario } from '../api'
+import { formatDateTime } from '../format'
+import type { Planner } from '../usePlanner'
 import Comparison from './Comparison'
 import Controls from './Controls'
 import RouteList from './RouteList'
 import RouteMap from './RouteMap'
 
-export interface ScenarioSettings {
-  pupils: number
-  seed: number
-  searchSeconds: number
+interface Props {
+  planner: Planner
+  onShowRuns: () => void
 }
 
-const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15 }
-
-export default function PlannerView() {
-  const [settings, setSettings] = useState(defaults)
-  const [scenario, setScenario] = useState<Scenario | null>(null)
-  const [result, setResult] = useState<PlanResult | null>(null)
-  const [selectedRoute, setSelectedRoute] = useState<number | null>(null)
-  const [planning, setPlanning] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const request = useRef<AbortController | null>(null)
-
-  async function loadScenario(pupils: number, seed: number) {
-    request.current?.abort()
-    const controller = new AbortController()
-    request.current = controller
-
-    setError(null)
-    setResult(null)
-    setSelectedRoute(null)
-    setPlanning(false)
-    try {
-      setScenario(await fetchSampleScenario(pupils, seed, controller.signal))
-    } catch (cause) {
-      if (!controller.signal.aborted) setError(describe(cause))
-    }
-  }
-
-  // First load: fetch the default scenario straight away.
-  useEffect(() => {
-    const controller = new AbortController()
-    request.current = controller
-    fetchSampleScenario(defaults.pupils, defaults.seed, controller.signal)
-      .then(setScenario)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(describe(cause))
-      })
-    return () => controller.abort()
-  }, [])
-
-  async function planRoutes() {
-    if (!scenario) return
-
-    request.current?.abort()
-    const controller = new AbortController()
-    request.current = controller
-
-    setError(null)
-    setPlanning(true)
-    setSelectedRoute(null)
-    try {
-      setResult(await requestPlan(scenario, { solverTimeLimitSeconds: settings.searchSeconds }, controller.signal))
-    } catch (cause) {
-      if (!controller.signal.aborted) setError(describe(cause))
-    } finally {
-      if (!controller.signal.aborted) setPlanning(false)
-    }
-  }
+export default function PlannerView({ planner, onShowRuns }: Props) {
+  const { scenario, result, saved, selectedRoute, setSelectedRoute, planning, error } = planner
 
   return (
     <div className="app">
@@ -78,10 +22,12 @@ export default function PlannerView() {
         </header>
 
         <Controls
-          settings={settings}
-          onChange={setSettings}
-          onNewScenario={() => void loadScenario(settings.pupils, settings.seed)}
-          onPlan={() => void planRoutes()}
+          settings={planner.settings}
+          onChange={planner.setSettings}
+          runName={planner.runName}
+          onRunNameChange={planner.setRunName}
+          onNewScenario={() => void planner.loadScenario()}
+          onPlan={() => void planner.planRoutes()}
           planning={planning}
           ready={scenario !== null}
         />
@@ -89,6 +35,20 @@ export default function PlannerView() {
         {error && (
           <p className="alert" role="alert">
             {error}
+          </p>
+        )}
+
+        {saved && result && (
+          <p className="saved-note" role="status">
+            <span className="chip ok">
+              <span aria-hidden="true">✓</span> Saved
+            </span>
+            <span>
+              “{saved.name}”, {formatDateTime(saved.createdAtUtc)}
+            </span>
+            <button type="button" className="link" onClick={onShowRuns}>
+              See saved runs
+            </button>
           </p>
         )}
 
@@ -116,11 +76,4 @@ export default function PlannerView() {
       </main>
     </div>
   )
-}
-
-function describe(cause: unknown): string {
-  if (cause instanceof TypeError) {
-    return 'Could not reach the API. Check it is running on port 5080, then try again.'
-  }
-  return cause instanceof Error ? cause.message : 'Something went wrong.'
 }

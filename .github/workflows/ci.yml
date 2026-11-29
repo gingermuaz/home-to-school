@@ -112,7 +112,7 @@ jobs:
             '{name: "CI run", scenario: $scenario[0], options: {solverTimeLimitSeconds: 2}}' > save.json
           curl --silent --fail --request POST --header "Content-Type: application/json" \
             --data @save.json http://localhost:8081/api/runs --output saved.json
-          jq '.' saved.json
+          jq '{id, name, summary: .result.summary}' saved.json
           id=$(jq --raw-output '.id' saved.json)
 
           docker restart app-db

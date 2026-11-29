@@ -58,7 +58,7 @@ flowchart LR
 2. **Optimisation.** The scenario is turned into a pickup-and-delivery problem with time windows and solved with [Google OR-Tools](https://developers.google.com/optimization/routing). The objective is money: a day rate for each vehicle used plus a rate per kilometre.
 3. **Independent check.** Every plan is re-checked against all the rules by `PlanValidator`, which shares no code with the optimiser. If the two ever disagree, the response says so and the UI refuses to present the plan as usable.
 4. **Comparison.** The plan is costed against the single-occupancy baseline, counting only pupils the plan actually carries.
-5. **Saving.** A run can be kept with the scenario and options that produced it, then listed and opened later. Runs go to PostgreSQL if a database is configured and are held in memory if not.
+5. **Saving.** Name a run before planning it and it is kept with the scenario and options that produced it. The saved-runs screen lists them and reopens any of them on the map. Runs go to PostgreSQL if a database is configured and are held in memory if not, and the screen says which.
 
 ### Layout
 
@@ -126,7 +126,7 @@ dotnet test
 | GET | `/api/scenarios/sample?pupils=60&seed=42` | A made-up scenario. The same seed always gives the same one. |
 | GET | `/api/compliance/sample?vehicles=20&seed=42&asOf=2026-11-29&warnWithinDays=30` | A made-up fleet evaluated for compliance on `asOf`. |
 | POST | `/api/plans` | Body: `{ "scenario": { ... }, "options": { ... } }`. Returns routes, the baseline, a summary, warnings and any rule breaches. |
-| POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns its headline figures. |
+| POST | `/api/runs` | Body: `{ "name": "...", "scenario": { ... }, "options": { ... } }`. Plans the scenario, saves the result and returns the saved run. |
 | GET | `/api/runs?limit=50` | Saved runs, most recent first, with headline figures only. |
 | GET | `/api/runs/{id}` | One saved run in full: the scenario, the options and the result. |
 | DELETE | `/api/runs/{id}` | Removes a saved run. |
@@ -147,12 +147,14 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Ride-time limits are relaxed only when impossible.** If a pupil lives too far away for the guideline time even on a direct journey, their limit is raised to 15% above the direct time and a warning is returned.
 - **Requests are synchronous.** A plan is computed while the request waits.
 - **No accounts.** Anyone who can reach the API can list, open and delete every saved run. That is acceptable only because the data is made up.
-- **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited, re-planned or compared with another yet.
+- **Saved runs are a record, not a schedule.** A run is kept exactly as it was planned. It cannot be edited or compared with another yet.
+- **A run is saved by planning it.** The name goes in before planning, because the server works out every stored figure itself and never accepts one from the browser. A plan made without a name has to be planned again to be kept.
 
 ## Roadmap
 
 - Import a council's current routes and compare against those instead of the worst-case baseline.
-- Sign-in, so saved runs belong to someone, and a saved-runs screen in the web app.
+- Sign-in, so saved runs belong to someone.
+- Compare two saved runs side by side.
 - Database migrations in place of create-on-first-start, so the schema can change without losing runs.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.

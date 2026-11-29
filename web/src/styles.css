@@ -94,6 +94,7 @@ ul {
 .topnav .wordmark {
   font-weight: 800;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .topnav .tabs {
@@ -110,6 +111,7 @@ ul {
   color: #c7d3d9;
   font: inherit;
   font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -286,6 +288,10 @@ ul {
   font-weight: 400;
 }
 
+.fields.single {
+  grid-template-columns: 1fr;
+}
+
 .fields input[aria-invalid='true'] {
   border-color: var(--critical);
 }
@@ -326,6 +332,49 @@ ul {
 .button:disabled {
   cursor: default;
   opacity: 0.55;
+}
+
+/* For actions that sit in a row of a list rather than under a form. */
+.button.small {
+  flex: none;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: var(--step--1);
+}
+
+.button.danger {
+  border-color: var(--critical);
+  background: var(--critical);
+  color: #fff;
+}
+
+.button.danger:hover:not(:disabled) {
+  border-color: #8f1e18;
+  background: #8f1e18;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+/* Says that the plan on screen is a saved one. */
+.saved-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--wash);
+  font-size: var(--step--1);
 }
 
 .progress {
@@ -688,19 +737,26 @@ ul {
 
 /* Fleet compliance view */
 
-.compliance {
+.compliance,
+.page {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   font-size: var(--step-0);
 }
 
-.compliance .masthead {
+.compliance .masthead,
+.page .masthead {
   padding: 1.25rem 1.5rem;
 }
 
-.compliance .section {
+.compliance .section,
+.page .section {
   max-width: 64rem;
+}
+
+.page .section:last-child {
+  border-bottom: 0;
 }
 
 /* Status palette: an accent and a tint per state. A glyph always travels with the
@@ -836,17 +892,214 @@ ul {
   color: var(--ink-soft);
 }
 
+/* Saved runs view: a ledger, one run to a line. */
+
+.store-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  margin-top: 0.625rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.notice-line:empty {
+  display: none;
+}
+
+.notice-line {
+  margin-top: 0.75rem;
+  font-weight: 650;
+}
+
+.empty {
+  margin-top: 0.75rem;
+  max-width: 46ch;
+}
+
+.empty .button {
+  flex: none;
+  margin-top: 1rem;
+  padding: 0 1.25rem;
+}
+
+.runs-head,
+.run {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1.6fr) 7.5rem 4rem 5rem 5.5rem minmax(9rem, 1.2fr) 9.5rem;
+  column-gap: 1rem;
+  align-items: baseline;
+}
+
+.runs-head {
+  margin-top: 1.25rem;
+  padding-bottom: 0.5rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.runs {
+  border-top: 1px solid var(--rule);
+}
+
+.run {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.run-name {
+  display: grid;
+  min-width: 0;
+}
+
+.run-name strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.run-name span {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* The figures line up under the column headings by borrowing the row's own columns. */
+.run-figures {
+  grid-column: 2 / 7;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+/* On a wide screen the column headings label the figures, so each figure's own label is for screen readers only. */
+.run-figures dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.run-figures .pupils {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.runs-head .number,
+.run-figures .number {
+  text-align: right;
+}
+
+/* Where the travel times came from qualifies the figures beside it, so it is set smaller than they are. */
+.run-figures .travel dd {
+  font-size: var(--step--1);
+}
+
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.run-actions .confirm {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: var(--step--1);
+  font-weight: 650;
+}
+
+/* Too narrow for a ledger: each run becomes a block with its figures labelled. */
+@media (max-width: 60rem) {
+  .runs-head {
+    display: none;
+  }
+
+  .runs {
+    margin-top: 1rem;
+  }
+
+  .run {
+    grid-template-columns: 1fr;
+    row-gap: 0.75rem;
+    padding: 1rem 0;
+  }
+
+  .run-figures {
+    grid-column: auto;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.625rem 1rem;
+  }
+
+  .run-figures dt {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+
+  .run-figures .number {
+    text-align: left;
+  }
+
+  .run-actions {
+    justify-content: flex-start;
+  }
+
+  .run-actions .confirm {
+    text-align: left;
+  }
+
+  .button.small {
+    height: 2.5rem;
+  }
+}
+
 @media (max-width: 52rem) {
   .shell {
     height: auto;
     min-height: 100dvh;
   }
 
+  /* Three tabs and the name do not fit on one line of a phone, so the name gets its own. */
+  .topnav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    height: auto;
+    padding: 0;
+  }
+
+  .topnav .wordmark {
+    padding: 0.625rem 1rem 0.125rem;
+  }
+
+  .topnav .tabs {
+    height: 2.75rem;
+    padding: 0 0.25rem;
+    overflow-x: auto;
+  }
+
+  .topnav .tab {
+    flex: none;
+    padding: 0 0.75rem;
+    font-size: var(--step--1);
+  }
+
   .app {
     min-height: 0;
   }
 
-  .compliance {
+  .compliance,
+  .page {
     overflow-y: visible;
   }
 

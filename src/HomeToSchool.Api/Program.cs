@@ -160,7 +160,8 @@ api.MapPost("/runs", async (SaveRunRequest request, RoutePlanner planner, IPlanS
 
     logger.LogInformation("Saved run {Id} \"{Name}\" to the {Store} store", saved.Id, saved.Name, store.Name);
 
-    return Results.Created($"/api/runs/{saved.Id}", SavedRunSummary.From(saved));
+    // The whole run goes back, so the caller can show exactly what was saved without asking again.
+    return Results.Created($"/api/runs/{saved.Id}", saved);
 }).RequireRateLimiting(RateLimits.Planning);
 
 api.MapGet("/runs", async (int? limit, IPlanStore store, CancellationToken cancellationToken) =>

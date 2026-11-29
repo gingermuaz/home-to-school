@@ -72,6 +72,12 @@ Each entry below is a choice made while building version 0.1, with the short rea
 22. **Entity Framework stays in its own project.**
     `HomeToSchool.Persistence` is the only project that references it, as `HomeToSchool.Optimisation` is for OR-Tools. Core keeps no package dependencies and the planning logic never sees the database.
 
+23. **A run is saved by planning it, not by posting a finished plan.**
+    The web app asks for a name before planning and sends the scenario to `POST /api/runs`, which plans and saves in one step and returns the saved run. The obvious alternative, a "save" button that posts the plan already on screen, would have the server store costs and savings it had not worked out. The search is time-limited, so planning again to check them would give a different plan. The cost is that a plan made without a name has to be planned again to be kept.
+
+24. **The planner's state lives above the views.**
+    `usePlanner` is called once in `App`, not inside the planner view, so a plan survives a visit to another tab and a saved run can be handed to the planner from the saved-runs screen. Views are still mounted one at a time, which keeps the map simple.
+
 ## Template
 
 ```markdown

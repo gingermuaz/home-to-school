@@ -1,9 +1,11 @@
 import type { CSSProperties } from 'react'
-import type { ScenarioSettings } from './PlannerView'
+import type { ScenarioSettings } from '../usePlanner'
 
 interface Props {
   settings: ScenarioSettings
   onChange: (settings: ScenarioSettings) => void
+  runName: string
+  onRunNameChange: (name: string) => void
   onNewScenario: () => void
   onPlan: () => void
   planning: boolean
@@ -12,7 +14,17 @@ interface Props {
 
 const searchTimes = [5, 15, 30, 60]
 
-export default function Controls({ settings, onChange, onNewScenario, onPlan, planning, ready }: Props) {
+export default function Controls({
+  settings,
+  onChange,
+  runName,
+  onRunNameChange,
+  onNewScenario,
+  onPlan,
+  planning,
+  ready,
+}: Props) {
+  const saving = runName.trim() !== ''
   const pupilsValid = Number.isInteger(settings.pupils) && settings.pupils >= 1 && settings.pupils <= 250
 
   return (
@@ -59,6 +71,20 @@ export default function Controls({ settings, onChange, onNewScenario, onPlan, pl
         Each variation number gives a different set of made-up homes. A longer search usually finds a cheaper plan.
       </p>
 
+      <div className="fields single">
+        <label>
+          Save as (optional)
+          <input
+            type="text"
+            maxLength={120}
+            autoComplete="off"
+            value={runName}
+            onChange={(event) => onRunNameChange(event.target.value)}
+          />
+        </label>
+      </div>
+      <p className="field-help">Name this run to keep it. Leave the name empty to plan without saving.</p>
+
       <div className="actions">
         <button
           type="button"
@@ -69,7 +95,7 @@ export default function Controls({ settings, onChange, onNewScenario, onPlan, pl
           New scenario
         </button>
         <button type="button" className="button primary" onClick={onPlan} disabled={planning || !ready}>
-          {planning ? 'Planning routes' : 'Plan routes'}
+          {planning ? 'Planning routes' : saving ? 'Plan and save' : 'Plan routes'}
         </button>
       </div>
 

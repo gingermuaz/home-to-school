@@ -39,6 +39,8 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm ru
 - Times in a `RoutingProblem` are seconds since midnight and money is whole pence. Convert at the edges only.
 - Optimiser tests assert that rules hold, not exact routes: the search is time-limited and results vary between machines.
 - British English in user-facing text and docs ("optimise", "kilometre").
+- A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
+- In `web/`, planner state lives in `usePlanner`, called once in `App`, so it survives a change of tab. Keep it there.
 - In `web/`, map colours are data colours and have been checked for colour-blind separation. Do not add route colours without re-checking, and do not use them for text.
 
 ## Things that are easy to get wrong
