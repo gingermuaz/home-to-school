@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -71,10 +72,13 @@ jobs:
 
       - name: Smoke test
         run: |
+          # Run as it is in Azure, trusting the X-Forwarded-* headers its ingress adds.
           docker run --detach --name app --publish 8080:8080 \
-            --env "Auth__OfficePassword=$OFFICE_PASSWORD" home-to-school:ci
+            --env "Auth__OfficePassword=$OFFICE_PASSWORD" \
+            --env ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+            home-to-school:ci
 
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl --silent --fail http://localhost:8080/healthz && break
             sleep 1
           done
@@ -95,6 +99,21 @@ jobs:
           curl --silent --fail --cookie-jar cookies.txt --request POST "${json[@]}" --data @sign-in.json \
             http://localhost:8080/api/session | jq --exit-status '.username == "office"'
           grep --quiet '#HttpOnly_' cookies.txt
+
+          # Over plain HTTP the cookie cannot be marked Secure, but behind Azure's HTTPS ingress
+          # (which says so in X-Forwarded-Proto) it must be.
+          cookie_header() {
+            curl --silent --fail --output /dev/null --dump-header - --request POST "${json[@]}" \
+              --data @sign-in.json "$@" http://localhost:8080/api/session \
+              | grep --ignore-case '^set-cookie: home-to-school='
+          }
+          behind_https=$(cookie_header --header "X-Forwarded-Proto: https")
+          plain_http=$(cookie_header)
+          grep --quiet --ignore-case '; secure' <<< "$behind_https"
+          if grep --quiet --ignore-case '; secure' <<< "$plain_http"; then
+            echo "The sign-in cookie was marked Secure over plain HTTP."
+            exit 1
+          fi
 
           curl --silent --fail --cookie cookies.txt "http://localhost:8080/api/scenarios/sample?pupils=8&seed=7" --output scenario.json
           jq --null-input --slurpfile scenario scenario.json \
@@ -127,7 +146,7 @@ jobs:
         run: |
           docker run --detach --name app-default --publish 8083:8080 home-to-school:ci
 
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl --silent --fail http://localhost:8083/healthz && break
             sleep 1
           done
@@ -151,7 +170,7 @@ jobs:
             --env POSTGRES_USER=planner --env POSTGRES_PASSWORD=planner --env POSTGRES_DB=planner \
             postgres:17
 
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             docker exec db pg_isready --username planner --dbname planner && break
             sleep 1
           done
@@ -162,7 +181,7 @@ jobs:
             home-to-school:ci
 
           wait_for_app() {
-            for attempt in $(seq 1 60); do
+            for _ in $(seq 1 60); do
               curl --silent --fail http://localhost:8081/healthz && return 0
               sleep 1
             done
@@ -278,7 +297,7 @@ jobs:
             postgres:17
 
           # The image starts the server, sets it up, then starts it again. Wait for the second start.
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             test "$(docker logs db-old 2>&1 | grep --count 'database system is ready to accept connections')" -ge 2 && break
             sleep 1
           done
@@ -309,7 +328,7 @@ jobs:
             --env "Auth__OfficePassword=$OFFICE_PASSWORD" \
             home-to-school:ci
 
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             curl --silent --fail http://localhost:8082/healthz && break
             sleep 1
           done
@@ -325,6 +344,15 @@ jobs:
           curl --silent --fail --cookie old-cookies.txt http://localhost:8082/api/runs \
             | jq --exit-status 'length == 1 and .[0].name == "From before migrations" and .[0].dailyCost == 412.5 and .[0].vehiclesUsed == 3'
 
+      # Known vulnerabilities in the image, with a fix available, fail the build.
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: home-to-school:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Container logs
         if: always()
         run: |
@@ -333,3 +361,94 @@ jobs:
           docker logs db || true
           docker logs app-old || true
           docker logs db-old || true
+
+  infra:
+    name: Check infrastructure and workflows
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/azure
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - run: terraform fmt -check -recursive -diff
+      # No backend: these checks never touch Azure or the real state.
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      # Unit tests against a mocked Azure (tests/deploy.tftest.hcl).
+      - run: terraform test
+
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: tflint --format compact
+
+      - run: shellcheck ../bootstrap/bootstrap.sh
+
+      # The workflows themselves, including the shell in every run step.
+      - name: Lint the workflows
+        working-directory: .
+        run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+
+      # Misconfigurations in the Terraform and the Dockerfile.
+      - name: Scan the configuration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  # Only main and release tags publish, and only once everything above has passed.
+  # Pull requests never get the right to push an image.
+  publish:
+    name: Publish image
+    runs-on: ubuntu-latest
+    needs: [image, infra]
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # sha-<full commit> for every build of main, and the version for a release tag. Never
+      # "latest": a deployment names exactly what it runs.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: |
+            latest=false
+          tags: |
+            type=sha,format=long
+            type=semver,pattern=v{{version}}
+
+      # With a software bill of materials and build provenance attached to the image.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

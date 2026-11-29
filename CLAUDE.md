@@ -18,9 +18,16 @@ npm run build      # writes to src/HomeToSchool.Api/wwwroot
 
 docker compose up --build                         # http://localhost:8080
 docker compose -f docker-compose.yml -f docker-compose.db.yml up --build   # the same, with PostgreSQL for saved runs
+
+cd infra/azure
+terraform fmt -recursive
+terraform init -backend=false
+terraform validate
+terraform test     # the deployment's rules, against a mocked Azure; needs no subscription
+tflint --init && tflint
 ```
 
-Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm test && npm run build` before calling a change done.
+Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm test && npm run build` before calling a change done. If anything under `infra/` changed, run the Terraform commands above too; if a workflow changed, run `actionlint`.
 
 ## Where things live
 
@@ -31,6 +38,8 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - Saved runs, and the stops drivers mark as done on them, go through `IPlanStore` (in `Core/Storage`). `InMemoryPlanStore` is the default; `PostgresPlanStore` is used when `ConnectionStrings:Database` is set. `RunProgress` (also in `Core/Storage`) turns a run and its marks into what the progress board shows.
 - The flow is `Scenario` → `RoutingProblemBuilder` → `IRoutingSolver` → `PlanBuilder` → `PlanValidator` → `PlanSummary`, orchestrated by `RoutePlanner`.
 - `src/HomeToSchool.Core/Compliance` holds fleet compliance: `ComplianceEvaluator` and the report types. A vehicle's checks live on `Vehicle.Compliance`. When `PlanningOptions.ServiceDate` is set, a vehicle lapsed on that date is kept out of planning (builder) and that is checked independently (validator), like every other rule.
+- `infra/azure` is the Terraform for Azure Container Apps (app, environment, logs, optional PostgreSQL, optional budget), with unit tests in `infra/azure/tests`. `infra/bootstrap/bootstrap.sh` is the one-off set-up the subscription owner runs. `docs/deploy.md` is the runbook.
+- `.github/workflows`: `ci.yml` tests, builds, scans and (on `main` and `v*` tags only) publishes the image to GHCR; `codeql.yml`; `deploy.yml` runs after CI passes on `main`, or by hand, and skips itself until the Azure variables are set.
 - Drivers are linked to vehicles and routes by a call sign (`Vehicle.CallSign`, `Driver.CallSign`, `Scenario.Drivers`). `Dispatch` (in `Core/Planning`) resolves the driver on a vehicle's call sign and answers whether the vehicle is dispatchable. Driver-badge checks (`DriverBadge`, `DriverSchoolBadge`) live on `Driver.Compliance`, subject `Driver`.
 
 ## Rules for changes
@@ -46,6 +55,11 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - The dispatch rule is a planning rule too: a vehicle is only usable if `Dispatch.IsDispatchable` (a driver on its call sign, compliant on the date). Builder keeps undispatchable vehicles out; validator checks independently (`DriverDispatchTests`). It is off when the scenario has no drivers, so existing driverless scenarios are unaffected.
 - A run is saved by planning it: `POST /api/runs` plans and saves in one step. Do not add a way to save figures sent by the browser.
 - **Everything under `/api` is closed unless it says otherwise.** The group requires the office to be signed in. Only sign-in itself, `/api/info` and the token-opened `/api/sheets/...` are marked `AllowAnonymous`. Think twice before adding to that list.
+- **Deployment is by immutable image tag.** `sha-<full commit>` or `vX.Y.Z`, never `latest` or `main`; `var.image_tag`'s validation enforces it. Only pushes to `main` and release tags publish images; pull requests never get `packages: write` or Azure access.
+- **The pipeline's Azure identity can change one resource group and the state container, nothing else.** Anything needing wider rights goes in `bootstrap.sh`, run once by a person, not in Terraform. No cloud credential is stored in GitHub: sign-in is OpenID Connect. Azure IDs are repository variables, not files. Never commit a `.tfvars` (it is git-ignored) or a state file.
+- A new Terraform rule (a setting the deployment must keep) gets a `run` in `infra/azure/tests/deploy.tftest.hcl`. Use `command = plan` there: the mocked provider makes up IDs that real validation would reject on apply.
+- Third-party actions are pinned to a full commit hash with the version in a comment; GitHub's own (`actions/*`) use a major tag. Dependabot updates both.
+- The deployed app runs with `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` behind Azure's ingress, and as one replica (sign-in keys and, without a database, saved runs are in memory). Anything that depends on the request's scheme or address, or that assumes more than one copy, must account for that.
 - **No password is ever written down in this repository**, in code, tests, compose files, docs or CI. Tests and CI make one up for each run and pass it as `Auth__OfficePassword`. A driver's link token is a secret too: only its hash is stored, and it is never logged.
 - A driver is sent only their own route. `DriverSheet` (in `Core/Storage`) builds the sheet on the server and `DriverSheetTests` checks it carries no other route and no coordinates. Do not send a driver's page the saved run.
 - In `web/`, planner state lives in `usePlanner`, called once in `Office` (in `App.tsx`), which exists only while the office is signed in, so it survives a change of tab. Keep it there. Plans are kept by the date they are for; changing the scenario for one date must drop that date's plan and no other.

@@ -123,7 +123,9 @@ flowchart LR
 | `tests/HomeToSchool.Tests` | xUnit tests, including ones that run the real optimiser. |
 | `web` | React web app: map, comparison and route timetables. |
 | `scripts`, `docker-compose*.yml`, `Dockerfile` | Container build, optional OSRM server and optional database, and the script that builds the real schools list. |
-| `.github` | CI pipeline and Dependabot configuration. |
+| `infra/azure` | Terraform for Azure Container Apps, with its own tests. |
+| `infra/bootstrap` | The one-off Azure set-up that Terraform should not do for itself. |
+| `.github` | CI, CodeQL and deploy workflows, and Dependabot configuration. |
 
 ## Running it
 
@@ -178,7 +180,30 @@ Or open `HomeToSchool.slnx` in Visual Studio and press F5. If the web app has be
 ```
 dotnet test --solution HomeToSchool.slnx      # the planner, with the real optimiser
 cd web && npm test                            # the web app's date and attendance logic
+cd infra/azure && terraform init -backend=false && terraform test   # the deployment, against a mocked Azure
 ```
+
+### On Azure
+
+The app deploys to Azure Container Apps, described in Terraform (`infra/azure`), by a GitHub Actions workflow that signs in with OpenID Connect, so no cloud credential is stored anywhere. Every commit that passes CI on `main` is published as an image tagged with its commit and then deployed. [docs/deploy.md](docs/deploy.md) has the one-off set-up, day-to-day running, costs and limits.
+
+```mermaid
+flowchart LR
+  pr[Pull request] --> ci[CI: tests, image build and smoke test, image and config scans, Terraform checks]
+  pr --> codeql[CodeQL]
+  ci --> merge[Merge to main]
+  merge --> publish["Publish image<br/>sha-&lt;commit&gt;, with SBOM and provenance"]
+  publish --> deploy["Deploy: OIDC sign-in,<br/>terraform plan and apply"]
+  deploy --> smoke[Smoke test the live app]
+```
+
+What CI checks on every pull request:
+
+- **Code:** the .NET tests (with the real optimiser), the web app's lint, tests and build, and CodeQL on the C#, the TypeScript and the workflows.
+- **The image:** it is built, started and driven through sign-in, planning, saving, driver links and database migrations against a real PostgreSQL. Trivy then scans it, and a known vulnerability with a fix available fails the build.
+- **The infrastructure:** `terraform fmt`, `validate` and `test`, TFLint with the Azure rules, a Trivy scan of the Terraform and the Dockerfile, ShellCheck on the bootstrap script, and actionlint on the workflows.
+
+Third-party actions are pinned to a commit, and Dependabot keeps them, the packages, the base images and the Terraform providers up to date.
 
 ## API
 
@@ -222,6 +247,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
 - **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
 - **One driver to a vehicle, and the office does not manage them yet.** A vehicle has at most one driver on its call sign, and there is no screen to add, edit or reassign drivers; they come from the scenario. A driver's licence and DBS still sit with the vehicle's crew record, not the driver, so only the driver's badges are checked against the dispatch rule.
+- **Deployed, it runs as one copy.** On Azure the app signs the office out when a new version is deployed, and without a database its saved runs go when it scales to zero. Travel times there are straight-line estimates. See [docs/deploy.md](docs/deploy.md#limits-and-what-would-come-next).
 - **A run sheet is a link, not a message.** Nothing sends it to a driver, and a sheet does not change if the day is planned again under a new name. A mark needs a signal: there is no queue for marks made while offline.
 - **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late.
 - **One account for the whole office.** Everyone in the office shares one sign-in, so nothing records who did what, and there are no roles within the office.
@@ -235,7 +261,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 
 - Import a council's current routes and compare against those instead of the worst-case baseline.
 - An account for each person, through the council's own sign-in (OpenID Connect), with a record of who did what.
-- Cancel one driver's link, and keep the office signed in across a new deployment and across copies of the app.
+- Cancel one driver's link.
 - Compare two saved runs side by side.
 - Term dates and closure days.
 - Send a run sheet to its driver, and let marks made without a signal go through when it returns.
@@ -246,7 +272,9 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.
 - OpenAPI description and contract tests.
-- Deployment: Terraform for Azure, Kubernetes manifests, metrics and dashboards.
+- Keep the office signed in across deployments by storing the sign-in keys outside the container, then allow more than one copy.
+- Sign in to the database with the app's managed identity instead of a password, and put the app and database on a private network.
+- Metrics, traces and dashboards (OpenTelemetry), and a staging environment.
 
 ## Data protection
 

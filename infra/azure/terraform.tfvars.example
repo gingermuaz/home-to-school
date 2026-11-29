@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars for a run from your own machine. *.tfvars is ignored by git:
+# never commit one, because the alert address is personal.
+
+resource_group_name = "rg-home-to-school"
+image_tag           = "sha-<the full commit hash of a build on main>"
+
+# enable_database    = true
+# min_replicas       = 1
+# budget_alert_email = "you@example.com"
