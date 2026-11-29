@@ -129,6 +129,15 @@ Each entry below is a choice made while building version 0.1, with the short rea
 41. **The cookie is the only thing that says who you are, so it is locked down.**
     It is HTTP-only, `SameSite=Strict`, and sent with every request by the browser alone. A request that is not signed in gets a 401 to act on, not a redirect to a page, because this is an API. `SameSite=Strict` and JSON-only bodies are the defence against another site making requests in the office's name. Signing in is limited to ten tries a minute from one address. The web app treats any 401 as "you are signed out" and shows the sign-in page.
 
+42. **A driver is linked to a vehicle and its routes by a call sign.**
+    This is how a dispatch system ties a driver, a vehicle and a booking together, and it keeps drivers additive: a `Driver` carries an id, a made-up name and a call sign, a `Vehicle` gains a matching call sign, and the two are joined by `Dispatch.DriverFor`. A scenario with no drivers plans exactly as before, so nothing already built had to change to accommodate them.
+
+43. **"A vehicle needs a compliant driver on its call sign" is a planning rule like any other.**
+    `RoutingProblemBuilder` keeps a vehicle out of planning when no driver is on its call sign, or when (on the service date) that driver's badges have lapsed, exactly as it already did for a vehicle's own compliance; `PlanValidator` checks the finished plan independently, including that the route names the right driver. The alternative — assigning drivers after planning — would let the optimiser pick a vehicle that cannot actually go out.
+
+44. **Driver badges live on the driver; the vehicle's crew checks were left where they were.**
+    The new driver-badge checks (`DriverBadge`, `DriverSchoolBadge`) are the thing a dispatch system records against the person, and they sit on `Driver.Compliance`. The existing `DriverLicence` and `DriverDbs` checks stay on the vehicle's crew record for now, to avoid disturbing the compliance dashboard that already reads them. Moving them onto the driver, and showing driver compliance on the dashboard, is a follow-up; this change is deliberately additive.
+
 ## Template
 
 ```markdown

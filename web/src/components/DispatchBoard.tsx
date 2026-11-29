@@ -100,6 +100,11 @@ export default function DispatchBoard({ runId }: Props) {
                 <li key={route.number} className="board-route">
                   <div className="board-name">
                     <strong>Route {route.number}</strong>
+                    {route.driverName && (
+                      <span className="board-driver">
+                        {route.driverName} · call sign {route.callSign}
+                      </span>
+                    )}
                     <span>
                       {route.vehicleType}
                       {route.hasPassengerAssistant ? ' with assistant' : ''}, {route.vehicleId}

@@ -103,7 +103,44 @@ public static class ScenarioValidator
             }
         }
 
+        ValidateDrivers(errors, scenario.Drivers ?? [], fleet);
+
         return errors;
+    }
+
+    private static void ValidateDrivers(List<string> errors, IReadOnlyList<Driver> drivers, IReadOnlyList<Vehicle> fleet)
+    {
+        if (drivers.Any(d => d is null))
+        {
+            errors.Add("Drivers cannot contain empty entries.");
+            return;
+        }
+
+        AddDuplicateErrors(errors, "driver", drivers.Select(d => d.Id));
+
+        foreach (var driver in drivers)
+        {
+            if (string.IsNullOrWhiteSpace(driver.Id)) errors.Add("A driver has no id.");
+            if (string.IsNullOrWhiteSpace(driver.CallSign)) errors.Add($"Driver {driver.Id} has no call sign.");
+        }
+
+        AddDuplicateCallSigns(errors, "driver", drivers.Select(d => d.CallSign));
+        AddDuplicateCallSigns(errors, "vehicle", fleet.Select(v => v.CallSign));
+    }
+
+    private static void AddDuplicateCallSigns(List<string> errors, string kind, IEnumerable<string> callSigns)
+    {
+        var duplicates = callSigns
+            .Where(callSign => !string.IsNullOrWhiteSpace(callSign))
+            .GroupBy(callSign => callSign)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToList();
+
+        if (duplicates.Count > 0)
+        {
+            errors.Add($"Two {kind}s share a call sign: {string.Join(", ", duplicates)}.");
+        }
     }
 
     private static bool IsValid(GeoPoint point) =>

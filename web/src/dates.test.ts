@@ -40,6 +40,7 @@ const scenario = (...pupils: Pupil[]): Scenario => ({
   schools: [],
   pupils,
   fleet: [],
+  drivers: [],
 })
 
 describe('calendar dates', () => {

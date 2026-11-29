@@ -25,6 +25,8 @@ public sealed record NextStop(int StopIndex, TimeOnly PlannedTime, string Label)
 /// <summary>How far one route has got, going only by the stops its driver has marked as done.</summary>
 public sealed record RouteProgress(
     int Number,
+    string? CallSign,
+    string? DriverName,
     string VehicleId,
     string VehicleType,
     bool HasPassengerAssistant,
@@ -88,6 +90,8 @@ public sealed record RunProgress(
 
         return new RouteProgress(
             route.Number,
+            string.IsNullOrEmpty(route.CallSign) ? null : route.CallSign,
+            route.DriverName,
             route.VehicleId,
             route.VehicleType,
             route.HasPassengerAssistant,

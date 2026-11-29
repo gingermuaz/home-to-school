@@ -47,6 +47,7 @@ public static class PlanValidator
                 issues.Add($"{name}: vehicle is out of compliance on {serviceDate:d MMMM yyyy} and should not be used.");
             }
 
+            CheckDispatch(issues, name, route, vehicle, scenario, options);
             CheckStops(issues, name, route, vehicle, pupilsById, schoolsById, locations, matrix, options, delivered);
             CheckRides(issues, name, route, pupilsById, schoolsById, locations, matrix, options);
             CheckTotals(issues, name, route, vehicle, locations, matrix, pupilsById, schoolsById, options);
@@ -78,6 +79,38 @@ public static class PlanValidator
         }
 
         return issues;
+    }
+
+    /// <summary>
+    /// Independently checks the dispatch rule: when the scenario uses drivers, the route's
+    /// vehicle must have a driver on its call sign, the route must name that driver, and on a
+    /// service date the driver's own checks must be in date.
+    /// </summary>
+    private static void CheckDispatch(List<string> issues, string name, PlannedRoute route, Vehicle vehicle, Scenario scenario, PlanningOptions options)
+    {
+        if (!Dispatch.UsesDrivers(scenario)) return;
+
+        var driver = Dispatch.DriverFor(scenario, vehicle);
+        if (driver is null)
+        {
+            issues.Add($"{name}: no driver is assigned to call sign '{vehicle.CallSign}'.");
+            return;
+        }
+
+        if (route.CallSign != vehicle.CallSign)
+        {
+            issues.Add($"{name}: route call sign '{route.CallSign}' does not match the vehicle's '{vehicle.CallSign}'.");
+        }
+
+        if (route.DriverId != driver.Id)
+        {
+            issues.Add($"{name}: route names driver '{route.DriverId}' but call sign '{vehicle.CallSign}' belongs to '{driver.Id}'.");
+        }
+
+        if (options.ServiceDate is DateOnly serviceDate && !ComplianceEvaluator.IsUsableOn(driver, serviceDate))
+        {
+            issues.Add($"{name}: driver {driver.Id} is out of compliance on {serviceDate:d MMMM yyyy} and should not be driving.");
+        }
     }
 
     private static void CheckStops(

@@ -42,6 +42,14 @@ public sealed record PlannedRoute(
     int DurationMinutes,
     decimal DailyCost)
 {
+    /// <summary>The call sign the route runs under. Empty when drivers are not in use.</summary>
+    public string CallSign { get; init; } = "";
+
+    /// <summary>The driver on the call sign, or null when drivers are not in use.</summary>
+    public string? DriverId { get; init; }
+
+    public string? DriverName { get; init; }
+
     /// <summary>The line to draw on a map. Filled in after planning.</summary>
     public IReadOnlyList<GeoPoint> Path { get; init; } = [];
 }

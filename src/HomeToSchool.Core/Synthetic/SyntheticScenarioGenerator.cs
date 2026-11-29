@@ -1,3 +1,4 @@
+using System.Globalization;
 using HomeToSchool.Core.Domain;
 
 namespace HomeToSchool.Core.Synthetic;
@@ -50,9 +51,14 @@ public static class SyntheticScenarioGenerator
         var depot = new Depot("Operator depot (synthetic)", PointAt(0.45 + Jitter(random), 0.42 + Jitter(random)));
         var schools = BuildSchools(random, Math.Clamp(pupilCount / 10, 2, SchoolAnchors.Length));
         var pupils = WithAttendance(BuildPupils(random, pupilCount, schools), seed, weekOf);
-        var fleet = weekOf is DateOnly week ? WithCompliance(BuildFleet(pupilCount), seed, MondayOf(week)) : BuildFleet(pupilCount);
+        var monday = weekOf is DateOnly week ? MondayOf(week) : (DateOnly?)null;
+        var fleet = monday is DateOnly m ? WithCompliance(BuildFleet(pupilCount), seed, m) : BuildFleet(pupilCount);
+        var (fleetWithCallSigns, drivers) = WithDrivers(fleet, seed, monday);
 
-        return new Scenario($"Synthetic scenario ({pupilCount} pupils, seed {seed})", depot, schools, pupils, fleet);
+        return new Scenario($"Synthetic scenario ({pupilCount} pupils, seed {seed})", depot, schools, pupils, fleetWithCallSigns)
+        {
+            Drivers = drivers,
+        };
     }
 
     private static List<School> BuildSchools(Random random, int count)
@@ -159,6 +165,58 @@ public static class SyntheticScenarioGenerator
     {
         var random = new Random(unchecked(seed * 104729 + 3));
         return fleet.Select(vehicle => SyntheticComplianceGenerator.WithSyntheticCompliance(vehicle, random, monday)).ToList();
+    }
+
+    // Made-up driver names. These are staff, not children, and every combination here is invented.
+    private static readonly string[] FirstNames =
+        ["Amir", "Grace", "Hassan", "Priya", "Liam", "Fatima", "Daniel", "Aisha", "Michael", "Sofia", "Omar", "Chloe", "Raj", "Ellie", "Yusuf", "Nadia"];
+
+    private static readonly string[] LastNames =
+        ["Khan", "Walsh", "Begum", "Clarke", "Ahmed", "Doyle", "Patel", "Osei", "Nowak", "Reid", "Hussain", "Brooks", "Ali", "Shah", "Murphy", "Flynn"];
+
+    /// <summary>
+    /// Gives each vehicle a call sign and a driver on it, from a random stream of its own so the
+    /// rest of the scenario is unchanged. When a week is given the drivers have badge records as
+    /// of that Monday, a few of them lapsed, so the dispatch rule leaves a few vehicles out.
+    /// </summary>
+    private static (List<Vehicle> Fleet, List<Driver> Drivers) WithDrivers(List<Vehicle> fleet, int seed, DateOnly? monday)
+    {
+        var random = new Random(unchecked(seed * 15485863 + 11));
+        var fleetOut = new List<Vehicle>(fleet.Count);
+        var drivers = new List<Driver>(fleet.Count);
+
+        for (var i = 0; i < fleet.Count; i++)
+        {
+            var callSign = (101 + i).ToString(CultureInfo.InvariantCulture);
+            fleetOut.Add(fleet[i] with { CallSign = callSign });
+
+            var name = $"{FirstNames[random.Next(FirstNames.Length)]} {LastNames[random.Next(LastNames.Length)]}";
+            var driver = new Driver($"DRV-{i + 1:000}", name, callSign);
+            drivers.Add(monday is DateOnly m ? WithDriverCompliance(driver, random, m) : driver);
+        }
+
+        return (fleetOut, drivers);
+    }
+
+    private static Driver WithDriverCompliance(Driver driver, Random random, DateOnly anchor)
+    {
+        var kinds = ComplianceKinds.RequiredForDriver();
+        var expiry = kinds.ToDictionary(kind => kind, _ => anchor.AddDays(random.Next(60, 365)));
+
+        // At most one badge has a problem, and lapses are rarer than for vehicles.
+        var affected = kinds[random.Next(kinds.Count)];
+        var roll = random.NextDouble();
+        if (roll < 0.10)
+        {
+            expiry[affected] = anchor.AddDays(-random.Next(1, 120));
+        }
+        else if (roll < 0.25)
+        {
+            expiry[affected] = anchor.AddDays(random.Next(0, 30));
+        }
+
+        var checks = kinds.Where(expiry.ContainsKey).Select(kind => new ComplianceCheck(kind, expiry[kind])).ToList();
+        return driver with { Compliance = checks };
     }
 
     private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));

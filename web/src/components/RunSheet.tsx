@@ -76,6 +76,12 @@ export default function RunSheet({ token }: Props) {
           {sheet.date ? formatLongDay(sheet.date) : 'Any school day'}
           <br />
           {sheet.vehicle}, {sheet.vehicleId}
+          {sheet.driverName && (
+            <>
+              <br />
+              {sheet.driverName}, call sign {sheet.callSign}
+            </>
+          )}
         </p>
         <p className="notice">Every pupil, address and price here is made up.</p>
       </header>

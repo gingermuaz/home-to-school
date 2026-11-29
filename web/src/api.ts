@@ -42,6 +42,14 @@ export interface Scenario {
   schools: School[]
   pupils: Pupil[]
   fleet: Vehicle[]
+  drivers: Driver[]
+}
+
+/** A driver, linked to a vehicle and its routes by a call sign. The name is made up. */
+export interface Driver {
+  id: string
+  name: string
+  callSign: string
 }
 
 export type StopKind = 'Depot' | 'Pickup' | 'School'
@@ -67,6 +75,10 @@ export interface PupilRide {
 
 export interface PlannedRoute {
   number: number
+  /** The call sign the route runs under, empty when drivers are not in use. */
+  callSign: string
+  /** The driver on the call sign, or null when drivers are not in use. */
+  driverName: string | null
   vehicleId: string
   vehicleType: string
   hasPassengerAssistant: boolean
@@ -157,6 +169,8 @@ export type RouteStatus = 'NotStarted' | 'OnTheRoad' | 'Finished'
 /** How far one route has got, going by the stops its driver has marked as done. */
 export interface RouteProgress {
   number: number
+  callSign: string | null
+  driverName: string | null
   vehicleId: string
   vehicleType: string
   hasPassengerAssistant: boolean
@@ -287,6 +301,8 @@ export interface DriverSheet {
   runName: string
   routeNumber: number
   date: string | null
+  callSign: string | null
+  driverName: string | null
   vehicle: string
   vehicleId: string
   pupils: number

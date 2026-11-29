@@ -25,6 +25,7 @@ Given a set of pupils, schools and vehicles, the planner produces a timetable fo
 | Journey time | Each pupil has a maximum time on board. The sample data uses the guideline figures of 45 minutes (primary age) and 75 minutes (secondary age). |
 | School arrival | Pupils arrive between 20 and 5 minutes before their school's bell. |
 | Mixed runs | One vehicle may serve more than one school if the times work. |
+| Drivers and call signs | Each vehicle has a call sign and a driver on it; a vehicle is only used if a compliant driver is assigned. |
 | Travel days and absences | Each pupil has the days of the week they travel and any dates they are away. Planning for a date carries only the pupils due to travel that day. |
 
 It then compares the result with a baseline in which every pupil has a vehicle to themselves.
@@ -40,6 +41,14 @@ The whole week can be planned in one go. The days are planned one after another 
 In the web app a pupil can be marked away for the day, or an absence cancelled, and that day planned again without them, leaving the other days as they were. The change is made to the scenario in the browser, so it lasts until a new scenario is loaded and is kept only as part of a saved run.
 
 Without a date, every pupil is planned, whatever their travel days. A weekend date gives an empty plan, because nobody travels.
+
+### Drivers and call signs
+
+Each vehicle has a **call sign**, and a **driver** is assigned to it on the same call sign — the link between a driver, their vehicle and the routes they run, as a dispatch system works. A route names its driver and call sign, and so do the run sheet and the progress board.
+
+This becomes a planning rule: a vehicle can only be used if a driver is on its call sign, and, on the day being planned, that driver's own records (their council badge and school badge) are in date. A vehicle with no driver, or whose driver's badge has lapsed, is left out of planning and the plan says how many were. Like every planning rule it is enforced by the builder and checked independently by the validator. Drivers are optional: a scenario with none is planned as before.
+
+Driver names in the sample data are made up — they are staff, not children.
 
 ### The driver's run sheet
 
@@ -202,6 +211,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - **Requests are synchronous.** A plan is computed while the request waits.
 - **Any weekday is a school day.** There are no term dates, holidays or school closure days yet, and an absence is a whole day.
 - **A week is five separate plans.** Each day is planned on its own, so the same pupil may be on a different vehicle, with a different crew, from one day to the next. Many pupils with SEND need the opposite, and keeping crews consistent across the week is not attempted yet.
+- **One driver to a vehicle, and the office does not manage them yet.** A vehicle has at most one driver on its call sign, and there is no screen to add, edit or reassign drivers; they come from the scenario. A driver's licence and DBS still sit with the vehicle's crew record, not the driver, so only the driver's badges are checked against the dispatch rule.
 - **A run sheet is a link, not a message.** Nothing sends it to a driver, and a sheet does not change if the day is planned again under a new name. A mark needs a signal: there is no queue for marks made while offline.
 - **Progress is marks, not positions.** The board knows which stops a driver has marked as done and nothing else. It cannot tell early from late.
 - **One account for the whole office.** Everyone in the office shares one sign-in, so nothing records who did what, and there are no roles within the office.
@@ -221,6 +231,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 - Send a run sheet to its driver, and let marks made without a signal go through when it returns.
 - Real vehicle positions, so the board can say when a route is running late.
 - Keep a pupil on the same vehicle and crew through the week where the rules allow.
+- A screen to manage drivers and vehicles, reassign call signs, and show driver badges on the compliance dashboard.
 - Show what changed between two plans for the same day, for example after a pupil is marked away.
 - Run long plans as background jobs with progress.
 - Afternoon runs, multiple depots and operators, and vehicles reused across school start times.
@@ -229,7 +240,7 @@ A saved run's daily saving is measured against the single-occupancy baseline, wh
 
 ## Data protection
 
-Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. A driver's phone is sent only its own route, never the whole plan. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
+Real SEND transport data is special category personal data about children. This project is built so that it never needs any to demonstrate what it does. The domain model deliberately holds no names, dates of birth or diagnoses, only the facts that affect routing. A driver's phone is sent only its own route, never the whole plan. Driver names in the sample data are invented staff names, not real people. Saved runs store that same model and nothing more. Anyone adapting it for real use would need a data protection impact assessment, access control, audit logging and a hosting arrangement agreed with the data controller before a single real record went near it.
 
 ## Credits
 
