@@ -2,4 +2,9 @@
 
   <!-- Domain model and planning logic. Deliberately has no package dependencies. -->
 
+  <!-- The list of real special schools, built from the public GIAS register by scripts/schools. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Synthetic\Data\*.tsv" LogicalName="Synthetic/Data/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

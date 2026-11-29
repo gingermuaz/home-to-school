@@ -41,10 +41,19 @@ public static class SyntheticScenarioGenerator
     /// the fortnight starting that Monday, and the fleet has compliance records as of that
     /// Monday, a few of them lapsed. Without it, there are no absences and no records.
     /// </param>
-    public static Scenario Generate(int pupilCount = 60, int seed = 42, DateOnly? weekOf = null)
+    /// <param name="area">
+    /// A West Midlands authority, or <see cref="RealSchools.WholeRegion"/>, to plan around its real
+    /// special schools (see <see cref="RealSchools"/>). Without it, the schools are made up too.
+    /// </param>
+    public static Scenario Generate(int pupilCount = 60, int seed = 42, DateOnly? weekOf = null, string? area = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pupilCount, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pupilCount, ScenarioValidator.MaxPupils);
+
+        if (area is not null)
+        {
+            return GenerateAround(RealSchools.In(area), area, pupilCount, seed, weekOf);
+        }
 
         var random = new Random(seed);
 
@@ -59,6 +68,96 @@ public static class SyntheticScenarioGenerator
         {
             Drivers = drivers,
         };
+    }
+
+    /// <summary>
+    /// Builds a scenario around real schools. A cluster of them is chosen, as one operator's
+    /// work would be; each made-up pupil is given one of those schools and a made-up home a few
+    /// kilometres from it. The homes are random points, not addresses, and the bell times, the
+    /// depot, the fleet, the drivers and the prices are all made up as in the other mode.
+    /// </summary>
+    /// <param name="pool">The real schools to choose from, all in the area named.</param>
+    public static Scenario GenerateAround(IReadOnlyList<RealSchool> pool, string area, int pupilCount = 60, int seed = 42, DateOnly? weekOf = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pupilCount, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pupilCount, ScenarioValidator.MaxPupils);
+        if (pool.Count == 0) throw new ArgumentException("There are no schools to plan around.", nameof(pool));
+
+        var random = new Random(unchecked(seed * 2_654_435 + 101));
+
+        // One operator serves a cluster of schools: one picked at random, and those nearest it.
+        var count = Math.Min(pool.Count, Math.Clamp(pupilCount / 8, 2, 10));
+        var centre = pool[random.Next(pool.Count)];
+        var chosen = pool
+            .OrderBy(school => school.Location.DistanceMetresTo(centre.Location))
+            .ThenBy(school => school.Urn, StringComparer.Ordinal)
+            .Take(count)
+            .ToList();
+
+        var schools = chosen
+            .Select(school => new School(school.Urn, school.Name, school.Location, MadeUpBellTime(random)))
+            .ToList();
+
+        var depot = new Depot("Operator depot (synthetic)", Offset(Centroid(chosen), random, 1.0, 2.5));
+        var pupils = WithAttendance(BuildPupilsAround(random, pupilCount, chosen), seed, weekOf);
+
+        var monday = weekOf is DateOnly week ? MondayOf(week) : (DateOnly?)null;
+        var fleet = monday is DateOnly m ? WithCompliance(BuildFleet(pupilCount), seed, m) : BuildFleet(pupilCount);
+        var (fleetWithCallSigns, drivers) = WithDrivers(fleet, seed, monday);
+
+        return new Scenario($"{area} special schools ({pupilCount} pupils, seed {seed})", depot, schools, pupils, fleetWithCallSigns)
+        {
+            Drivers = drivers,
+            SchoolSource = RealSchools.Source,
+        };
+    }
+
+    /// <summary>Made-up pupils, each at one of the schools given, living a few kilometres from it.</summary>
+    private static List<Pupil> BuildPupilsAround(Random random, int count, List<RealSchool> schools)
+    {
+        var pupils = new List<Pupil>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var school = schools[random.Next(schools.Count)];
+
+            // Most live within five kilometres; about one in five lives further out.
+            var distanceKm = 0.8 + random.NextDouble() * 4.2 + (random.NextDouble() < 0.2 ? random.NextDouble() * 6 : 0);
+            var home = Offset(school.Location, random, distanceKm, distanceKm);
+
+            var usesWheelchair = random.NextDouble() < 0.12;
+            var needsAssistant = random.NextDouble() < (usesWheelchair ? 0.6 : 0.3);
+            var mustTravelAlone = random.NextDouble() < 0.08;
+
+            // Guideline journey times: 45 minutes for primary age, 75 for secondary age.
+            // The school's age range says which; an all-through school could be either.
+            var maxRideMinutes = school switch
+            {
+                { HighAge: > 0 and <= 11 } => 45,
+                { LowAge: >= 11 } => 75,
+                _ => random.NextDouble() < 0.5 ? 45 : 75,
+            };
+
+            pupils.Add(new Pupil($"P-{i + 1:000}", home, school.Urn, usesWheelchair, needsAssistant, mustTravelAlone, maxRideMinutes));
+        }
+
+        return pupils;
+    }
+
+    /// <summary>A start of the school day between 08:40 and 09:10. Real bell times are not in the register.</summary>
+    private static TimeOnly MadeUpBellTime(Random random) => new TimeOnly(8, 40).AddMinutes(5 * random.Next(7));
+
+    private static GeoPoint Centroid(List<RealSchool> schools) => new(
+        schools.Average(school => school.Location.Latitude),
+        schools.Average(school => school.Location.Longitude));
+
+    /// <summary>A point a random distance (between the two given, in kilometres) and direction away.</summary>
+    private static GeoPoint Offset(GeoPoint from, Random random, double minKm, double maxKm)
+    {
+        var distanceKm = minKm + random.NextDouble() * (maxKm - minKm);
+        var bearing = random.NextDouble() * 2 * Math.PI;
+        var latitude = from.Latitude + distanceKm * Math.Cos(bearing) / 111.32;
+        var longitude = from.Longitude + distanceKm * Math.Sin(bearing) / (111.32 * Math.Cos(from.Latitude * Math.PI / 180));
+        return new GeoPoint(Math.Round(latitude, 6), Math.Round(longitude, 6));
     }
 
     private static List<School> BuildSchools(Random random, int count)

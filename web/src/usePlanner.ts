@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchSampleScenario, requestPlan, saveRun, type PlanResult, type SavedRun, type Scenario } from './api'
+import { fetchAreas, fetchSampleScenario, requestPlan, saveRun, type PlanResult, type SavedRun, type Scenario } from './api'
 import { formatDayMonth, nextSchoolDay, schoolWeek, withAbsence } from './dates'
 
 export interface ScenarioSettings {
@@ -8,6 +8,8 @@ export interface ScenarioSettings {
   searchSeconds: number
   /** The day to plan for, as "2026-11-30". Empty plans for everyone, whatever their travel days. */
   date: string
+  /** The area whose real special schools to plan around. Empty makes the schools up as well. */
+  area: string
 }
 
 /** Present when a plan is one that has been saved. */
@@ -30,7 +32,10 @@ export interface WeekProgress {
   total: number
 }
 
-const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15, date: nextSchoolDay() }
+/** The area a first scenario is built around, when the API has real schools for it. */
+const homeArea = 'Birmingham'
+
+const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15, date: nextSchoolDay(), area: '' }
 
 /**
  * Everything the planner view shows and does. It lives above the views, so a plan
@@ -38,6 +43,7 @@ const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15, da
  */
 export function usePlanner() {
   const [settings, setSettings] = useState(defaults)
+  const [areas, setAreas] = useState<string[]>([])
   const [runName, setRunName] = useState('')
   const [scenario, setScenario] = useState<Scenario | null>(null)
   // Plans are kept by the day they are for ("" when no date was given), so a week can be looked across.
@@ -50,11 +56,17 @@ export function usePlanner() {
 
   const current = plans[settings.date] ?? null
 
-  // First load: fetch the default scenario straight away.
+  // First load: find which areas have real schools, then fetch a scenario around Birmingham's.
   useEffect(() => {
     const controller = new AbortController()
     request.current = controller
-    fetchSampleScenario(defaults.pupils, defaults.seed, defaults.date, controller.signal)
+    fetchAreas(controller.signal)
+      .then(({ areas }) => {
+        const area = areas.includes(homeArea) ? homeArea : ''
+        setAreas(areas)
+        setSettings((all) => ({ ...all, area }))
+        return fetchSampleScenario(defaults.pupils, defaults.seed, defaults.date, area, controller.signal)
+      })
       .then(setScenario)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(describe(cause))
@@ -79,7 +91,7 @@ export function usePlanner() {
     setPlans({})
     setSelectedRoute(null)
     try {
-      setScenario(await fetchSampleScenario(settings.pupils, settings.seed, settings.date, controller.signal))
+      setScenario(await fetchSampleScenario(settings.pupils, settings.seed, settings.date, settings.area, controller.signal))
     } catch (cause) {
       if (!controller.signal.aborted) setError(describe(cause))
     }
@@ -179,6 +191,7 @@ export function usePlanner() {
   return {
     settings,
     setSettings,
+    areas,
     setDate,
     setAway,
     runName,

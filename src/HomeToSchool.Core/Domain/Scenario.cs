@@ -91,4 +91,10 @@ public sealed record Scenario(
     /// then any vehicle may be used; otherwise a vehicle needs a driver on its call sign.
     /// </summary>
     public IReadOnlyList<Driver> Drivers { get; init; } = [];
+
+    /// <summary>
+    /// Where the schools come from, when they are real; null when they are made up. Shown
+    /// alongside a plan, because real schools come with an attribution the licence asks for.
+    /// </summary>
+    public string? SchoolSource { get; init; }
 }

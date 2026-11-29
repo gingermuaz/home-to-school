@@ -36,7 +36,8 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 ## Rules for changes
 
 - **Every planning rule lives in two places.** `RoutingProblemBuilder` (plus the solver) enforces it, and `PlanValidator` checks it independently. A new rule is not finished until both exist, with a `PlanValidatorTests` case that breaks the rule by hand and a test that runs the real optimiser.
-- **Never add real data.** No real pupil details, addresses, school names or contract prices, in code, tests, fixtures or docs. Use `SyntheticScenarioGenerator` or `TestData`.
+- **Never add real data, apart from the public school list.** No real pupil details, home addresses, drivers or contract prices, in code, tests, fixtures or docs. Use `SyntheticScenarioGenerator` or `TestData`. The one exception is `Synthetic/Data/west-midlands-special-schools.tsv`: real special schools, built from the public GIAS register by `scripts/schools/build_schools.py`, which keeps only facts about each school. Change it only by running that script; never add a column about a person (GIAS also publishes head teachers' names). Tests of the logic use made-up fixture schools (`RealSchoolTests`); only `RealSchoolDataTests` reads the real list, and it checks shape, not names or counts.
+- A scenario built around real schools has `Scenario.SchoolSource` set, and anything that shows such a scenario shows that attribution: the Open Government Licence asks for it.
 - **Be honest about the numbers.** The baseline is a worst case and travel times may be estimates. Anything that shows savings must keep those caveats visible.
 - Times in a `RoutingProblem` are seconds since midnight and money is whole pence. Convert at the edges only.
 - Optimiser tests assert that rules hold, not exact routes: the search is time-limited and results vary between machines.
@@ -65,5 +66,5 @@ Run `dotnet test` and, if anything under `web/` changed, `npm run lint && npm te
 - The database is changed only by adding a numbered SQL script to `src/HomeToSchool.Persistence/Migrations` (`003_...sql` next). Never edit a script that has been merged: databases that have run it will not run it again. `PlanDbContext` does not create tables, so its table and column names must match the scripts by hand, and a change to `StoredRun` or `StoredStopTick` needs a script in the same change.
 - Progress is what drivers have marked, set against what was planned. Do not add anything that calls a route early or late: nothing here knows where a vehicle is.
 - Saved runs are stored as JSON through `RunJson`. Renaming a property on `Scenario`, `PlanningOptions` or `PlanResult` breaks reading runs saved before the rename.
-- Saved runs hold the synthetic domain model only. The "never add real data" rule applies to anything written to the database too.
+- Saved runs hold the synthetic domain model only (with real schools when the scenario was built around them). The "never add real data" rule applies to anything written to the database too.
 - `dotnet test` runs in Microsoft Testing Platform mode (set in `global.json`), which xUnit v3 needs on the .NET 10 SDK and later. Pass the solution with `--solution`; the older `dotnet test HomeToSchool.slnx` form fails.

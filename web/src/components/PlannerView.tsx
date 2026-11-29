@@ -20,11 +20,16 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
       <aside className="panel">
         <header className="masthead">
           <p>Plans shared school runs for pupils with special educational needs and disabilities.</p>
-          <p className="notice">Every pupil, address and price here is made up.</p>
+          <p className="notice">
+            {scenario?.schoolSource
+              ? 'The schools are real. Every pupil, home, driver and price here is made up.'
+              : 'Every pupil, address and price here is made up.'}
+          </p>
         </header>
 
         <Controls
           settings={planner.settings}
+          areas={planner.areas}
           onChange={planner.setSettings}
           onDateChange={planner.setDate}
           scenario={scenario}
