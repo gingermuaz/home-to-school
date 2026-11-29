@@ -1,7 +1,9 @@
-import { formatDateTime } from '../format'
+import { formatLongDay, travelsOn } from '../dates'
+import { formatDateTime, plural } from '../format'
 import type { Planner } from '../usePlanner'
 import Comparison from './Comparison'
 import Controls from './Controls'
+import DayNote from './DayNote'
 import RouteList from './RouteList'
 import RouteMap from './RouteMap'
 
@@ -12,6 +14,8 @@ interface Props {
 
 export default function PlannerView({ planner, onShowRuns }: Props) {
   const { scenario, result, saved, selectedRoute, setSelectedRoute, planning, error } = planner
+  const date = planner.settings.date
+  const dueToTravel = scenario && date ? scenario.pupils.filter((pupil) => travelsOn(pupil, date)).length : 0
 
   return (
     <div className="app">
@@ -24,6 +28,8 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
         <Controls
           settings={planner.settings}
           onChange={planner.setSettings}
+          onDateChange={planner.setDate}
+          scenario={scenario}
           runName={planner.runName}
           onRunNameChange={planner.setRunName}
           onNewScenario={() => void planner.loadScenario()}
@@ -54,22 +60,34 @@ export default function PlannerView({ planner, onShowRuns }: Props) {
 
         {result && scenario && (
           <>
-            <Comparison result={result} />
-            <RouteList scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
+            {date && <DayNote date={date} scenario={scenario} result={result} />}
+            {result.summary.pupils > 0 && (
+              <>
+                <Comparison result={result} />
+                <RouteList scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
+              </>
+            )}
           </>
         )}
 
         {!result && scenario && !planning && !error && (
           <p className="hint">
-            The map shows {scenario.pupils.length} homes, {scenario.schools.length} schools and the depot. Plan routes to
-            see who can share a vehicle.
+            The map shows {scenario.pupils.length} homes, {scenario.schools.length} schools and the depot.{' '}
+            {date && `${plural(dueToTravel, 'pupil')} ${dueToTravel === 1 ? 'is' : 'are'} due to travel on ${formatLongDay(date)}. `}
+            Plan routes to see who can share a vehicle.
           </p>
         )}
       </aside>
 
       <main className="map-area">
         {scenario ? (
-          <RouteMap scenario={scenario} result={result} selectedRoute={selectedRoute} onSelect={setSelectedRoute} />
+          <RouteMap
+            scenario={scenario}
+            result={result}
+            date={date}
+            selectedRoute={selectedRoute}
+            onSelect={setSelectedRoute}
+          />
         ) : (
           <p className="map-placeholder">{error ? 'The map will appear once the API can be reached.' : 'Loading scenario'}</p>
         )}

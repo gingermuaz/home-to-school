@@ -3,7 +3,7 @@ namespace HomeToSchool.Core.Planning;
 /// <summary>
 /// The planning problem reduced to plain numbers, ready to hand to an optimiser.
 /// It is a pickup-and-delivery problem with time windows: node 0 is the depot and
-/// each pupil has a pickup node (home) and a delivery node (school).
+/// each pupil being planned has a pickup node (home) and a delivery node (school).
 /// All times are seconds since midnight and all money is whole pence.
 /// </summary>
 public sealed record RoutingProblem
@@ -54,6 +54,12 @@ public sealed record RoutingProblem
     public required long[] VehiclePencePerKm { get; init; }
 
     public required RideRequest[] Requests { get; init; }
+
+    /// <summary>
+    /// For each request, where its pupil sits in the scenario's list of pupils.
+    /// The two differ when a service date leaves some pupils out of the day's plan.
+    /// </summary>
+    public required int[] RequestPupil { get; init; }
 
     public required long DayStartSeconds { get; init; }
 

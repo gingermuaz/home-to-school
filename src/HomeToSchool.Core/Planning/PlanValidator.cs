@@ -56,6 +56,19 @@ public static class PlanValidator
         {
             var isDelivered = delivered.Contains(pupil.Id);
             var isUnassigned = plan.UnassignedPupilIds.Contains(pupil.Id);
+
+            // A pupil who is not travelling on the service date belongs nowhere in the plan.
+            // Being picked up anyway is flagged where the route is checked.
+            if (options.ServiceDate is DateOnly serviceDate && !pupil.TravelsOn(serviceDate))
+            {
+                if (isUnassigned)
+                {
+                    issues.Add($"{pupil.Id} is listed as unassigned but is not travelling on {serviceDate:d MMMM yyyy}.");
+                }
+
+                continue;
+            }
+
             if (isDelivered == isUnassigned)
             {
                 issues.Add(isDelivered
@@ -114,6 +127,11 @@ public static class PlanValidator
                 if (stop.Kind == StopKind.Pickup)
                 {
                     if (stop.Location != pupil.Home) issues.Add($"{name}: {pupilId} is picked up away from home.");
+                    if (options.ServiceDate is DateOnly serviceDate && !pupil.TravelsOn(serviceDate))
+                    {
+                        issues.Add($"{name}: {pupilId} is not travelling on {serviceDate:d MMMM yyyy} and should not be picked up.");
+                    }
+
                     if (!vehicle.CanCarry(pupil)) issues.Add($"{name}: vehicle cannot carry {pupilId}.");
                     onBoard.Add(pupil);
                 }

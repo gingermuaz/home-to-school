@@ -78,6 +78,15 @@ Each entry below is a choice made while building version 0.1, with the short rea
 24. **The planner's state lives above the views.**
     `usePlanner` is called once in `App`, not inside the planner view, so a plan survives a visit to another tab and a saved run can be handed to the planner from the saved-runs screen. Views are still mounted one at a time, which keeps the map simple.
 
+25. **A pupil who is not travelling is left out of the problem altogether.**
+    With a service date, `RoutingProblemBuilder` gives a request only to pupils due to travel that day, so requests are numbered separately from pupils and `RoutingProblem.RequestPupil` maps one to the other. The alternative was to keep a request for every pupil and forbid the absent ones every vehicle. The optimiser would then report them as pupils it could not carry and charge the penalty for each, which mixes up "not due to travel" with "could not be fitted in". `PlanValidator` checks the rule independently against the whole scenario.
+
+26. **Travel days are a pattern on the pupil; absences are dates. No reasons are held.**
+    A pupil's travel days are days of the week, empty meaning Monday to Friday, and absences are a list of dates. That is enough to plan a day, and it keeps to the rule that only facts that affect routing are stored: why a pupil is away is nobody's business here.
+
+27. **A plan is for one day, so changing the date clears it.**
+    The web app could have kept the old plan on screen with a "this is for another day" label. Clearing it is simpler and cannot mislead. The week at a glance is counted in the browser from the scenario, mirroring `Pupil.TravelsOn`, so looking across the week costs no planning. The plan itself is always decided by the API.
+
 ## Template
 
 ```markdown

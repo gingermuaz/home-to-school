@@ -24,6 +24,7 @@ This writes the built app to `../src/HomeToSchool.Api/wwwroot`, where the API se
 ## Structure
 
 - `src/api.ts` has the types and the API calls.
+- `src/dates.ts` has the date helpers, including who is due to travel on a day.
 - `src/usePlanner.ts` holds the planner's state. It sits above the views, so a plan is still there after a look at another tab.
 - `src/components/SavedRuns.tsx` lists saved runs and reopens or deletes them.
 - `src/components/RouteMap.tsx` draws the map. Routes are coloured by vehicle class.

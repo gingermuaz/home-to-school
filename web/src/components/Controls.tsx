@@ -1,9 +1,14 @@
 import type { CSSProperties } from 'react'
+import type { Scenario } from '../api'
+import { formatLongDay, formatShortDay, schoolWeek, travelsOn } from '../dates'
+import { plural } from '../format'
 import type { ScenarioSettings } from '../usePlanner'
 
 interface Props {
   settings: ScenarioSettings
   onChange: (settings: ScenarioSettings) => void
+  onDateChange: (date: string) => void
+  scenario: Scenario | null
   runName: string
   onRunNameChange: (name: string) => void
   onNewScenario: () => void
@@ -17,6 +22,8 @@ const searchTimes = [5, 15, 30, 60]
 export default function Controls({
   settings,
   onChange,
+  onDateChange,
+  scenario,
   runName,
   onRunNameChange,
   onNewScenario,
@@ -26,6 +33,15 @@ export default function Controls({
 }: Props) {
   const saving = runName.trim() !== ''
   const pupilsValid = Number.isInteger(settings.pupils) && settings.pupils >= 1 && settings.pupils <= 250
+
+  // The week the chosen date falls in, with how many pupils are due to travel on each day.
+  const week =
+    settings.date && scenario
+      ? schoolWeek(settings.date).map((day) => ({
+          day,
+          travelling: scenario.pupils.filter((pupil) => travelsOn(pupil, day)).length,
+        }))
+      : []
 
   return (
     <section className="section" aria-labelledby="scenario-heading">
@@ -69,6 +85,34 @@ export default function Controls({
       </div>
       <p className="field-help">
         Each variation number gives a different set of made-up homes. A longer search usually finds a cheaper plan.
+      </p>
+
+      <div className="fields single">
+        <label>
+          Plan for
+          <input type="date" value={settings.date} onChange={(event) => onDateChange(event.target.value)} />
+        </label>
+      </div>
+      {week.length > 0 && (
+        <div className="week" role="group" aria-label="Pupils due to travel on each day of that week">
+          {week.map(({ day, travelling }) => (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={day === settings.date}
+              aria-label={`${formatLongDay(day)}: ${plural(travelling, 'pupil')} due to travel`}
+              onClick={() => onDateChange(day)}
+            >
+              <span>{formatShortDay(day)}</span>
+              <strong>{travelling}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="field-help">
+        {settings.date
+          ? 'Pupils due to travel on each day of that week. A plan is for one day, so choosing another clears it.'
+          : 'With no date, every pupil is planned, whatever their travel days.'}
       </p>
 
       <div className="fields single">

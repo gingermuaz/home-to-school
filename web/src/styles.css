@@ -292,6 +292,78 @@ ul {
   grid-template-columns: 1fr;
 }
 
+/* The week at a glance: five days side by side, each with how many pupils are due to travel. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 0.5rem;
+  border: 1px solid var(--rule);
+}
+
+.week button {
+  display: grid;
+  gap: 0.0625rem;
+  padding: 0.375rem 0.25rem 0.3125rem;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.week button:first-child {
+  border-left: 0;
+}
+
+.week button span {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.week button strong {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.week button:hover {
+  background: #e3e9ea;
+}
+
+.week button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.week button[aria-pressed='true'] span {
+  color: #d5dee2;
+}
+
+.week button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Which day a plan is for, and who was left out of it. */
+.day-count {
+  margin-top: 0.25rem;
+}
+
+.left-out {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+}
+
+.left-out dt {
+  color: var(--ink-soft);
+  font-weight: 650;
+}
+
 .fields input[aria-invalid='true'] {
   border-color: var(--critical);
 }
@@ -733,6 +805,14 @@ ul {
   border-radius: 50%;
   background: var(--ink);
   opacity: 0.75;
+}
+
+.key-away {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 50%;
+  background: #fff;
 }
 
 /* Fleet compliance view */

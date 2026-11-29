@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchSampleScenario, requestPlan, saveRun, type PlanResult, type SavedRun, type Scenario } from './api'
+import { nextSchoolDay } from './dates'
 
 export interface ScenarioSettings {
   pupils: number
   seed: number
   searchSeconds: number
+  /** The day to plan for, as "2026-11-30". Empty plans for everyone, whatever their travel days. */
+  date: string
 }
 
 /** Present when the plan on screen is one that has been saved. */
@@ -14,7 +17,7 @@ export interface SavedMark {
   createdAtUtc: string
 }
 
-const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15 }
+const defaults: ScenarioSettings = { pupils: 60, seed: 42, searchSeconds: 15, date: nextSchoolDay() }
 
 /**
  * Everything the planner view shows and does. It lives above the views, so a plan
@@ -35,7 +38,7 @@ export function usePlanner() {
   useEffect(() => {
     const controller = new AbortController()
     request.current = controller
-    fetchSampleScenario(defaults.pupils, defaults.seed, controller.signal)
+    fetchSampleScenario(defaults.pupils, defaults.seed, defaults.date, controller.signal)
       .then(setScenario)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(describe(cause))
@@ -60,7 +63,7 @@ export function usePlanner() {
     setSelectedRoute(null)
     setPlanning(false)
     try {
-      setScenario(await fetchSampleScenario(settings.pupils, settings.seed, controller.signal))
+      setScenario(await fetchSampleScenario(settings.pupils, settings.seed, settings.date, controller.signal))
     } catch (cause) {
       if (!controller.signal.aborted) setError(describe(cause))
     }
@@ -72,7 +75,7 @@ export function usePlanner() {
 
     const controller = startRequest()
     const name = runName.trim()
-    const options = { solverTimeLimitSeconds: settings.searchSeconds }
+    const options = { solverTimeLimitSeconds: settings.searchSeconds, serviceDate: settings.date || null }
 
     setError(null)
     setPlanning(true)
@@ -94,6 +97,21 @@ export function usePlanner() {
     }
   }
 
+  /** A plan is for one day, so choosing another day clears the plan on screen. */
+  function setDate(date: string) {
+    if (date === settings.date) return
+
+    if (planning) {
+      startRequest()
+      setPlanning(false)
+    }
+
+    setSettings((current) => ({ ...current, date }))
+    setResult(null)
+    setSaved(null)
+    setSelectedRoute(null)
+  }
+
   /** Puts a saved run on screen exactly as it was saved. */
   function showRun(run: SavedRun) {
     startRequest()
@@ -101,7 +119,11 @@ export function usePlanner() {
     setScenario(run.scenario)
     setResult(run.result)
     setSaved({ id: run.id, name: run.name, createdAtUtc: run.createdAtUtc })
-    setSettings((current) => ({ ...current, pupils: run.scenario.pupils.length }))
+    setSettings((current) => ({
+      ...current,
+      pupils: run.scenario.pupils.length,
+      date: run.options.serviceDate ?? '',
+    }))
     setRunName('')
     setSelectedRoute(null)
     setPlanning(false)
@@ -111,6 +133,7 @@ export function usePlanner() {
   return {
     settings,
     setSettings,
+    setDate,
     runName,
     setRunName,
     scenario,
