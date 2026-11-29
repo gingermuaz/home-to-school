@@ -46,10 +46,22 @@ Each entry below is a choice made while building version 0.1, with the short rea
     The API serves the built React app from `wwwroot`. One thing to build, version and deploy. Split them if the front end ever needs its own release cycle or a CDN.
 
 14. **Stateless and synchronous for version 0.1.**
-    No database and no job queue until there is something worth persisting. A concurrency limit protects the server in the meantime.
+    No database and no job queue until there is something worth persisting. A concurrency limit protects the server in the meantime. *Superseded in part by 16: runs can now be saved. Planning is still synchronous.*
 
 15. **.NET 11 as the target.**
     It is the current release. .NET 10 (long-term support) would be the more conservative choice for a system that needs the longest support window.
+
+16. **Saved runs sit behind an interface: in memory by default, PostgreSQL when configured.**
+    `IPlanStore` lives in Core with an in-memory implementation, so the app still runs with nothing installed and the tests need no database. Setting a connection string switches to PostgreSQL. This is the same shape as the road network, which uses OSRM when configured and an estimate otherwise.
+
+17. **A saved run is one row: headline figures in columns, the rest as JSON.**
+    A run is written once and read back whole, so it does not need a table per route and stop. The figures a list shows have their own columns, so listing runs never opens the JSON. The cost is that the database cannot answer questions about individual routes or pupils. Move to proper tables when something needs that.
+
+18. **The database schema is created on first start, with no migrations yet.**
+    `EnsureCreated` is enough for one table that has never changed, and avoids carrying migration files nobody has needed. It cannot alter an existing table, so the first change to the shape of a saved run has to bring migrations in with it.
+
+19. **Entity Framework stays in its own project.**
+    `HomeToSchool.Persistence` is the only project that references it, as `HomeToSchool.Optimisation` is for OR-Tools. Core keeps no package dependencies and the planning logic never sees the database.
 
 ## Template
 

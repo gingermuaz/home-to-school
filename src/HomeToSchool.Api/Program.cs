@@ -3,9 +3,11 @@ using System.Threading.RateLimiting;
 using HomeToSchool.Api;
 using HomeToSchool.Core.Domain;
 using HomeToSchool.Core.Planning;
+using HomeToSchool.Core.Storage;
 using HomeToSchool.Core.Synthetic;
 using HomeToSchool.Core.Travel;
 using HomeToSchool.Optimisation;
+using HomeToSchool.Persistence;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,7 +49,24 @@ else
 builder.Services.AddSingleton<IRoutingSolver, OrToolsRoutingSolver>();
 builder.Services.AddTransient<RoutePlanner>();
 
+// Saved runs go to PostgreSQL when a database is configured, otherwise they are kept in memory.
+var databaseConnection = builder.Configuration.GetConnectionString("Database");
+var usePostgres = !string.IsNullOrWhiteSpace(databaseConnection);
+if (usePostgres)
+{
+    builder.Services.AddPostgresPlanStore(databaseConnection!);
+}
+else
+{
+    builder.Services.AddSingleton<IPlanStore, InMemoryPlanStore>();
+}
+
 var app = builder.Build();
+
+if (usePostgres)
+{
+    await app.Services.InitialisePostgresPlanStoreAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -61,10 +80,11 @@ app.MapHealthChecks("/healthz");
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/info", (IRoadNetwork roadNetwork) => new ApiInfo(
+api.MapGet("/info", (IRoadNetwork roadNetwork, IPlanStore store) => new ApiInfo(
     "Home to School route planner",
     roadNetwork.Name,
-    ScenarioValidator.MaxPupils));
+    ScenarioValidator.MaxPupils,
+    store.Name));
 
 api.MapGet("/scenarios/sample", (int? pupils, int? seed) =>
 {
@@ -104,6 +124,36 @@ api.MapPost("/plans", async (PlanRequest request, RoutePlanner planner, ILogger<
 
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimits.Planning);
+
+// Saved runs: plan and keep the result, then list, fetch or remove it later.
+api.MapPost("/runs", async (SaveRunRequest request, RoutePlanner planner, IPlanStore store, ILogger<Program> logger, CancellationToken cancellationToken) =>
+{
+    var options = request.Options ?? new PlanningOptions();
+    var errors = ScenarioValidator.Validate(request.Scenario).Concat(options.Validate()).ToArray();
+    if (errors.Length > 0)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = errors });
+    }
+
+    var result = await planner.PlanAsync(request.Scenario!, options, cancellationToken);
+    var saved = await store.SaveAsync(request.Name ?? "", request.Scenario!, options, result, cancellationToken);
+
+    logger.LogInformation("Saved run {Id} \"{Name}\" to the {Store} store", saved.Id, saved.Name, store.Name);
+
+    return Results.Created($"/api/runs/{saved.Id}", SavedRunSummary.From(saved));
+}).RequireRateLimiting(RateLimits.Planning);
+
+api.MapGet("/runs", async (int? limit, IPlanStore store, CancellationToken cancellationToken) =>
+    Results.Ok(await store.ListAsync(limit ?? 50, cancellationToken)));
+
+api.MapGet("/runs/{id:guid}", async (Guid id, IPlanStore store, CancellationToken cancellationToken) =>
+    await store.GetAsync(id, cancellationToken) is { } run ? Results.Ok(run) : Results.NotFound());
+
+api.MapDelete("/runs/{id:guid}", async (Guid id, IPlanStore store, CancellationToken cancellationToken) =>
+    await store.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
+
+// An unknown API path is a 404, not the web app's page.
+api.MapFallback(() => Results.NotFound());
 
 if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
 {
